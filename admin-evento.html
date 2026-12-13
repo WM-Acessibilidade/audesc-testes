@@ -205,6 +205,23 @@ function aplicarRegiaoAdmin(item,card){
  ['local_nome','local_endereco','google_place_id','local_pais_codigo','local_unidade_codigo'].forEach(k=>{const el=card.querySelector(`[data-field=\"${k}\"]`);if(el)el.value=k==='local_nome'?(item.nome||''):k==='local_endereco'?(item.endereco||''):k==='google_place_id'?(item.place_id||item.id||''):k==='local_pais_codigo'?(item.pais_codigo||''):(item.unidade_codigo||'');});}
 function guardarLocalAdmin(item,card){AdminSelecionado={place_id:item.place_id||item.id||'',nome:item.nome||'',endereco:item.endereco||'',pais_codigo:item.pais_codigo||'',unidade_codigo:item.unidade_codigo||'',cidade:item.cidade||''};const valores={local_nome:item.nome||'',local_endereco:item.endereco||'',google_place_id:item.place_id||item.id||'',local_pais_codigo:item.pais_codigo||'',local_unidade_codigo:item.unidade_codigo||''};Object.entries(valores).forEach(([k,v])=>{const el=card.querySelector(`[data-field="${k}"]`);if(el)el.value=v;});}
 
+function coordenadaLocalValida(v,min,max){
+ if(v===null||v===undefined||(typeof v!=='number'&&typeof v!=='string')||String(v).trim()==='')return false;
+ const n=Number(v);return Number.isFinite(n)&&n>=min&&n<=max;
+}
+async function completarDetalhesLocal(item){
+ const pid=item?.place_id||item?.google_place_id||item?.id||'';
+ let resultado=item||{};
+ if(pid){
+  const r=await fetch(API_URL+'/geocode/detalhes?'+new URLSearchParams({place_id:pid}).toString());
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok||!j.resultado)throw new Error(j.error||'Não foi possível obter as coordenadas do local selecionado.');
+  resultado={...resultado,...j.resultado};
+ }
+ const lat=resultado.latitude??resultado.lat,lon=resultado.longitude??resultado.lng??resultado.lon;
+ if(!coordenadaLocalValida(lat,-90,90)||!coordenadaLocalValida(lon,-180,180))throw new Error('O local foi selecionado, mas não retornou latitude e longitude válidas. Use Buscar coordenadas pelo endereço.');
+ return {...resultado,lat:Number(lat),lon:Number(lon)};
+}
 async function buscarSugestoesLocalAdmin(card,q){
   const ctx=contextoBuscaEnderecoAdmin(card);
   const params=new URLSearchParams({q,pais:ctx.pais||'',uf:ctx.uf||'',ufTexto:ctx.ufTexto||'',paisCodigo:ctx.paisCodigo||'',unidadeCodigo:ctx.unidadeCodigo||''});
@@ -232,7 +249,7 @@ function instalarBuscaAssistidaAdmin(card){
       const r=await fetch(API_URL+'/geocode/sugestoes?'+params.toString(),{signal:abortador.signal});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'Não foi possível buscar sugestões.');
       const itens=Array.isArray(j.resultados)?j.resultados:[];box.innerHTML='';indice=-1;
       if(!itens.length){fechar();if(st){st.textContent='Nenhuma sugestão encontrada. Use o botão Buscar coordenadas pelo endereço.';st.className='status localizacaoAdminStatus';}return;}
-      itens.slice(0,5).forEach((item,i)=>{const b=document.createElement('button');b.type='button';b.id='sugestao-admin-'+card.dataset.id+'-'+i;b.setAttribute('role','option');b.setAttribute('aria-selected','false');b.textContent=item.nome+(item.endereco&&item.endereco!==item.nome?' — '+item.endereco:'');b.addEventListener('click',async()=>{const ctx=contextoBuscaEnderecoAdmin(card);input.value=textoCompletoLocal(item);card.querySelector('[data-field="latitude"]').value=Number(item.lat).toFixed(6);card.querySelector('[data-field="longitude"]').value=Number(item.lon).toFixed(6);guardarLocalAdmin(item,card);if(await confirmarAtualizacaoRegiaoAdmin(item,ctx))aplicarRegiaoAdmin(item,card);fechar();if(st){st.textContent='Local selecionado com nome, endereço e coordenadas. Confira o país e a unidade administrativa.';st.className='status localizacaoAdminStatus success';}});box.appendChild(b)});
+      itens.slice(0,5).forEach((item,i)=>{const b=document.createElement('button');b.type='button';b.id='sugestao-admin-'+card.dataset.id+'-'+i;b.setAttribute('role','option');b.setAttribute('aria-selected','false');b.textContent=item.nome+(item.endereco&&item.endereco!==item.nome?' — '+item.endereco:'');b.addEventListener('click',async()=>{try{const ctx=contextoBuscaEnderecoAdmin(card);card.querySelector('[data-field="latitude"]').value='';card.querySelector('[data-field="longitude"]').value='';item=await completarDetalhesLocal(item);input.value=textoCompletoLocal(item);card.querySelector('[data-field="latitude"]').value=Number(item.lat).toFixed(6);card.querySelector('[data-field="longitude"]').value=Number(item.lon).toFixed(6);guardarLocalAdmin(item,card);if(await confirmarAtualizacaoRegiaoAdmin(item,ctx))aplicarRegiaoAdmin(item,card);fechar();if(st){st.textContent='Local selecionado com nome, endereço e coordenadas. Confira o país e a unidade administrativa.';st.className='status localizacaoAdminStatus success';}}catch(e){if(st){st.textContent=e.message;st.className='status localizacaoAdminStatus error';}}});box.appendChild(b)});
       box.hidden=false;input.setAttribute('aria-expanded','true');if(st){st.textContent=`${itens.slice(0,5).length} sugestões disponíveis. Use as setas e Enter para selecionar.`;st.className='status localizacaoAdminStatus';}
     }catch(e){if(e.name!=='AbortError'){fechar();if(st){st.textContent='Erro: '+(e.message||'não foi possível buscar sugestões.');st.className='status localizacaoAdminStatus error';}}}},400);
   });
