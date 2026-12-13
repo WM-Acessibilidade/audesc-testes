@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="pt-BR">
+<head><meta name="robots" content="noindex,nofollow"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://audesc-events-api-testes.onrender.com https://vdtwfqnjfqswliefwccx.supabase.co https://nominatim.openstreetmap.org; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdn.paddle.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: data: https://vdtwfqnjfqswliefwccx.supabase.co https://audesc-events-api-testes.onrender.com; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TESTES — Avaliações das transmissões — Audesc</title>
+<link rel="stylesheet" href="style.css">
+<style>
+.item-avaliacao{border:1px solid #bbb;border-radius:8px;padding:12px;margin:12px 0}
+.item-avaliacao h3{margin-top:0}
+.item-avaliacao label{display:block;margin:.5rem 0}
+</style>
+</head>
+<body><aside aria-label="Ambiente de testes" style="padding:12px;background:#fff3b0;color:#111;border:2px solid #333;font:1rem system-ui"><strong>AUDESC — AMBIENTE DE TESTES.</strong> Use somente dados fictícios e a senha exclusiva de testes. Pagamentos, e-mails e transmissão ao vivo ainda não estão habilitados.</aside>
+<main class="container">
+  <p><a href="admin.html">Voltar para o painel principal</a></p>
+  <h1>Avaliações das transmissões</h1>
+
+  <section>
+    <h2>Configurações gerais da avaliação da transmissão</h2>
+    <label for="token">Senha administrativa</label>
+    <input id="token" type="password" autocomplete="current-password">
+    <button id="carregarConfig" type="button">Carregar configurações</button>
+
+    <div id="camposConfiguracao">
+      <label><input id="ativa" type="checkbox" checked> Ativar avaliação final da transmissão</label>
+      <label for="prazo">Tempo de disponibilidade da avaliação após o encerramento</label>
+      <select id="prazo"><option value="30">30 minutos</option><option value="60" selected>60 minutos</option><option value="120">120 minutos</option></select>
+      <label for="minimo">Participação mínima, em minutos</label>
+      <input id="minimo" type="number" min="0" max="60" value="1">
+      <p>Durante esse período, o ouvinte que ainda não respondeu poderá enviar a avaliação final. Depois do primeiro envio, a resposta é definitiva.</p>
+
+      <h2>Itens da avaliação final</h2>
+      <p>Para cada item, escolha se será exibido ao ouvinte e, quando exibido, se a resposta será obrigatória ou opcional.</p>
+      <div id="itens"></div>
+
+      <h2>Avaliação instantânea da audiodescrição</h2>
+      <label><input id="instantanea" type="checkbox" checked> Ativar avaliação instantânea</label>
+      <p>O transmissor deve aguardar 15 minutos entre um pedido e outro. Para o ouvinte, cada pedido permanece disponível até ser respondido, até um novo pedido substituí-lo ou até o encerramento da transmissão.</p>
+      <label><input id="comentarioInstantaneo" type="checkbox" checked> Permitir comentário opcional na avaliação instantânea</label>
+    </div>
+
+    <button id="salvar" type="button">Salvar configurações</button>
+    <div id="mensagemStatus" role="status" aria-live="polite"></div>
+  </section>
+
+  <section>
+    <h2>Resultados recentes</h2>
+    <button id="carregar" type="button">Carregar avaliações</button>
+    <div id="filtrosResultados" hidden>
+      <label for="filtroTipo">Tipo de avaliação</label>
+      <select id="filtroTipo"><option value="todas">Todas as avaliações</option><option value="final">Avaliação da transmissão</option><option value="instantanea">Avaliação instantânea</option></select>
+      <label for="buscaResultados">Buscar por código da sala ou data</label>
+      <input id="buscaResultados" type="search" autocomplete="off" aria-describedby="ajudaBusca">
+      <p id="ajudaBusca">A busca começa a filtrar a lista a partir do terceiro caractere digitado.</p>
+    </div>
+    <div id="resultados" aria-live="polite"></div>
+  </section>
+</main>
+<script>
+(()=>{
+'use strict';
+const API='https://audesc-events-api-testes.onrender.com';
+const DEFINICOES=[
+ ['avaliacao_geral','Avaliação geral',true,true],
+ ['qualidade_audiodescricao','Qualidade da audiodescrição',true,true],
+ ['qualidade_audio','Qualidade do áudio',true,true],
+ ['autonomia','Acompanhamento com autonomia',true,true],
+ ['recomendacao','Recomendação do evento acessível, de 0 a 10',true,false],
+ ['comentario','Comentários e sugestões',true,false]
+];
+const el={token:document.getElementById('token'),carregarConfig:document.getElementById('carregarConfig'),ativa:document.getElementById('ativa'),prazo:document.getElementById('prazo'),minimo:document.getElementById('minimo'),instantanea:document.getElementById('instantanea'),comentarioInstantaneo:document.getElementById('comentarioInstantaneo'),salvar:document.getElementById('salvar'),mensagemStatus:document.getElementById('mensagemStatus'),carregar:document.getElementById('carregar'),resultados:document.getElementById('resultados'),itens:document.getElementById('itens'),filtrosResultados:document.getElementById('filtrosResultados'),filtroTipo:document.getElementById('filtroTipo'),buscaResultados:document.getElementById('buscaResultados')};
+function renderItens(){
+ el.itens.innerHTML=DEFINICOES.map(([id,nome,exibir,obrigatorio])=>`<section class="item-avaliacao" data-item="${id}"><h3>${nome}</h3><label><input class="item-exibir" type="checkbox" ${exibir?'checked':''}> Exibir este item</label><label>Resposta <select class="item-obrigatorio"><option value="obrigatorio" ${obrigatorio?'selected':''}>Obrigatória</option><option value="opcional" ${!obrigatorio?'selected':''}>Opcional</option></select></label></section>`).join('');
+ el.itens.querySelectorAll('.item-avaliacao').forEach(bloco=>{const c=bloco.querySelector('.item-exibir'),s=bloco.querySelector('.item-obrigatorio');const atualiza=()=>{s.disabled=!c.checked;if(!c.checked)s.value='opcional'};c.addEventListener('change',atualiza);atualiza()});
+}
+renderItens();
+function informar(t){el.mensagemStatus.textContent='';setTimeout(()=>el.mensagemStatus.textContent=t,20)}
+function token(){return el.token.value.trim()}
+function headers(){return {'Content-Type':'application/json','x-admin-token':token()}}
+async function ler(r){const t=await r.text();let j={};if(t)try{j=JSON.parse(t)}catch{j={error:t}}if(!r.ok)throw new Error(j.error||`Erro ${r.status}.`);return j}
+function validar(){if(token())return true;informar('Digite a senha administrativa.');el.token.focus();return false}
+function coletarItens(){const out={};el.itens.querySelectorAll('.item-avaliacao').forEach(b=>{const id=b.dataset.item,exibir=b.querySelector('.item-exibir').checked;out[id]={exibir,obrigatorio:exibir&&b.querySelector('.item-obrigatorio').value==='obrigatorio'}});return out}
+function aplicar(cfg){
+ el.ativa.checked=cfg.ativa!==false;el.prazo.value=String(cfg.prazo_minutos??60);el.minimo.value=String(cfg.participacao_minima_minutos??1);
+ el.instantanea.checked=cfg.avaliacao_instantanea_ativa!==false;el.comentarioInstantaneo.checked=cfg.comentario_instantaneo_ativo!==false;
+ const itens=cfg.itens_avaliacao||{};el.itens.querySelectorAll('.item-avaliacao').forEach(b=>{const d=DEFINICOES.find(x=>x[0]===b.dataset.item),r=itens[b.dataset.item]||{exibir:d[2],obrigatorio:d[3]};const c=b.querySelector('.item-exibir'),s=b.querySelector('.item-obrigatorio');c.checked=r.exibir!==false;s.value=r.obrigatorio===true?'obrigatorio':'opcional';s.disabled=!c.checked});
+}
+async function carregarConfig(anunciar=true){if(!validar())return null;const j=await ler(await fetch(`${API}/admin/avaliacoes/configuracao`,{headers:headers(),cache:'no-store'}));aplicar(j.config||{});if(anunciar)informar('Configurações carregadas.');return j.config}
+async function salvar(){if(!validar())return;el.salvar.disabled=true;informar('Salvando configurações...');try{const p={ativa:el.ativa.checked,prazo_minutos:Number(el.prazo.value),participacao_minima_minutos:Number(el.minimo.value),permitir_edicao:false,itens_avaliacao:coletarItens(),avaliacao_instantanea_ativa:el.instantanea.checked,comentario_instantaneo_ativo:el.comentarioInstantaneo.checked};const j=await ler(await fetch(`${API}/admin/avaliacoes/configuracao`,{method:'PUT',headers:headers(),body:JSON.stringify(p)}));aplicar(j.config||p);await carregarConfig(false);informar('Configurações salvas e confirmadas no servidor.')}catch(e){informar('Não foi possível salvar: '+e.message)}finally{el.salvar.disabled=false}}
+function esc(v){return String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'","&#39;")}
+let ciclosAvaliacoes=[];
+function normalizarBusca(v){return String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim()}
+function dataBR(iso){if(!iso)return 'Data não informada';const d=new Date(iso);return Number.isNaN(d.getTime())?'Data não informada':d.toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})}
+function textoDataBusca(iso){if(!iso)return '';const d=new Date(iso);if(Number.isNaN(d.getTime()))return '';return [d.toLocaleDateString('pt-BR'),d.toLocaleString('pt-BR'),d.toISOString().slice(0,10)].join(' ')}
+function urlDetalhes(c){const q=new URLSearchParams({tipo:c.tipo});if(c.tipo==='instantanea')q.set('pedido_id',c.pedido_id);else{q.set('evento_id',c.evento_id);q.set('ciclo',c.data_hora)}return 'avaliacoes-detalhes.html?'+q.toString()}
+function renderResultados(){const tipo=el.filtroTipo.value,busca=normalizarBusca(el.buscaResultados.value),filtrarTexto=busca.length>=3;const lista=ciclosAvaliacoes.filter(c=>(tipo==='todas'||c.tipo===tipo)&&(!filtrarTexto||normalizarBusca(c.sala_codigo+' '+textoDataBusca(c.data_hora)).includes(busca)));if(!lista.length){el.resultados.innerHTML='<p>Nenhuma avaliação encontrada com os filtros atuais.</p>';return}el.resultados.innerHTML='<p>'+lista.length+' ciclo(s) de avaliação encontrado(s).</p>'+lista.map(c=>`<article data-ciclo-id="${esc(c.id)}"><h3><a href="${esc(urlDetalhes(c))}">${esc(c.sala_codigo||'Sala sem código')}</a></h3><p>Tipo: ${esc(c.tipo_rotulo)}</p><p>Data e hora: ${esc(dataBR(c.data_hora))}</p><p>${Number(c.quantidade||0)} resposta(s).</p><button type="button" class="excluir-ciclo" data-id="${esc(c.id)}">Excluir</button></article>`).join('');el.resultados.querySelectorAll('.excluir-ciclo').forEach(btn=>btn.addEventListener('click',()=>excluirCiclo(btn.dataset.id)))}
+
+async function excluirCiclo(id){
+ const ciclo=ciclosAvaliacoes.find(c=>c.id===id); if(!ciclo)return;
+ const descricao=`${ciclo.tipo_rotulo}, sala ${ciclo.sala_codigo||'sem código'}, ${dataBR(ciclo.data_hora)}`;
+ if(!window.confirm(`Deseja excluir definitivamente este ciclo de avaliação?
+
+${descricao}
+
+As respostas deste ciclo serão removidas do histórico administrativo.`)) return;
+ try{
+  const payload={tipo:ciclo.tipo};
+  if(ciclo.tipo==='instantanea') payload.pedido_id=ciclo.pedido_id;
+  else {payload.evento_id=ciclo.evento_id;payload.ciclo=ciclo.data_hora;}
+  await ler(await fetch(`${API}/admin/avaliacoes/ciclo`,{method:'DELETE',headers:headers(),body:JSON.stringify(payload)}));
+  ciclosAvaliacoes=ciclosAvaliacoes.filter(c=>c.id!==id);
+  renderResultados();
+  informar('Ciclo de avaliação excluído.');
+ }catch(e){informar('Não foi possível excluir: '+e.message)}
+}
+async function resultados(){if(!validar())return;el.carregar.disabled=true;el.resultados.textContent='Carregando avaliações...';try{sessionStorage.setItem('audesc_admin_token_avaliacoes',token());const j=await ler(await fetch(`${API}/admin/avaliacoes`,{headers:headers(),cache:'no-store'}));ciclosAvaliacoes=Array.isArray(j.ciclos)?j.ciclos:[];el.filtrosResultados.hidden=false;renderResultados();informar('Avaliações carregadas.')}catch(e){el.resultados.textContent='Não foi possível carregar: '+e.message;informar('Não foi possível carregar as avaliações: '+e.message)}finally{el.carregar.disabled=false}}
+el.filtroTipo.addEventListener('change',renderResultados);el.buscaResultados.addEventListener('input',()=>{if(el.buscaResultados.value.length===0||el.buscaResultados.value.length>=3)renderResultados()});
+el.carregarConfig.addEventListener('click',()=>carregarConfig(true));el.salvar.addEventListener('click',salvar);el.carregar.addEventListener('click',resultados);
+})();
+</script>
+</body></html>

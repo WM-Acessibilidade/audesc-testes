@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="pt-BR">
+<head><meta name="robots" content="noindex,nofollow"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://audesc-events-api-testes.onrender.com https://vdtwfqnjfqswliefwccx.supabase.co https://nominatim.openstreetmap.org; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdn.paddle.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: data: https://vdtwfqnjfqswliefwccx.supabase.co https://audesc-events-api-testes.onrender.com; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>TESTES — Audesc — Audiodescrição ao vivo</title>
+
+  <style>
+    :root{
+      --bg:#f5f7fb;
+      --fg:#1d2433;
+      --primary:#1f3c88;
+      --secondary:#e9eef9;
+      --border:#d8deea;
+    }
+
+    body{
+      margin:0;
+      font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;
+      background:var(--bg);
+      color:var(--fg);
+    }
+
+    .container{
+      max-width:900px;
+      margin:0 auto;
+      padding:24px 16px;
+    }
+
+    .card{
+      background:#fff;
+      border:1px solid var(--border);
+      border-radius:16px;
+      padding:24px;
+      box-shadow:0 8px 24px rgba(0,0,0,.08);
+    }
+
+    h1{
+      margin-top:0;
+      font-size:1.6rem;
+    }
+
+    p{
+      line-height:1.5;
+    }
+
+    .actions{
+      display:flex;
+      flex-wrap:wrap;
+      gap:12px;
+      margin-top:20px;
+    }
+
+    a.button{
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      min-height:52px;
+      padding:12px 16px;
+      border-radius:12px;
+      text-decoration:none;
+      font-weight:600;
+      font-size:16px;
+      flex:1;
+      text-align:center;
+    }
+
+    .primary{
+      background:var(--primary);
+      color:#fff;
+    }
+
+    .secondary{
+      background:var(--secondary);
+      color:var(--fg);
+    }
+
+    @media (max-width:600px){
+      .actions{
+        flex-direction:column;
+      }
+    }
+  </style>
+</head>
+
+<body><aside aria-label="Ambiente de testes" style="padding:12px;background:#fff3b0;color:#111;border:2px solid #333;font:1rem system-ui"><strong>AUDESC — AMBIENTE DE TESTES.</strong> Use somente dados fictícios e a senha exclusiva de testes. Pagamentos, e-mails e transmissão ao vivo ainda não estão habilitados.</aside>
+
+  <main class="container">
+
+    <section class="card">
+
+      <h1>Audesc ao vivo</h1>
+
+      <p>
+        Este módulo permite a transmissão de audiodescrição em tempo real.
+        Escolha abaixo como deseja acessar:
+      </p>
+
+      <div class="actions">
+        <a href="live/transmitir.html" class="button primary">
+          Abrir tela do transmissor
+        </a>
+
+        <a href="live/receber.html" class="button secondary">
+          Abrir tela do receptor
+        </a>
+      </div>
+
+    </section>
+
+
+    <section class="card" id="demoSection" hidden style="margin-top:18px;">
+      <h2>Experimente gratuitamente</h2>
+      <p>Conheça as funcionalidades do Audesc por meio de uma sala de demonstração.</p>
+      <div class="actions"><a href="demonstracao.html" class="button secondary">Solicitar demonstração</a></div>
+    </section>
+  </main>
+
+<script>
+fetch('https://audesc-events-api-testes.onrender.com/public/demonstracoes/configuracao',{cache:'no-store'}).then(r=>r.json()).then(j=>{if(j&&j.habilitada===true)document.getElementById('demoSection').hidden=false}).catch(()=>{});
+</script>
+</body>
+</html>

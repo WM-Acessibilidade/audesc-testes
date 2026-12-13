@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="pt-BR">
+<head><meta name="robots" content="noindex,nofollow"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://audesc-events-api-testes.onrender.com https://vdtwfqnjfqswliefwccx.supabase.co https://nominatim.openstreetmap.org; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdn.paddle.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: data: https://vdtwfqnjfqswliefwccx.supabase.co https://audesc-events-api-testes.onrender.com; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TESTES — Demonstração — Audesc</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>body{font-family:Arial,sans-serif;max-width:760px;margin:0 auto;padding:20px;line-height:1.5;color:#171717}a{color:#0645ad}.panel{border:1px solid #bbb;border-radius:10px;padding:18px;margin:18px 0}.field{display:flex;flex-direction:column;gap:6px}input,button{font:inherit;padding:10px}button{cursor:pointer}.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}.status{padding:10px;background:#f2f2f2;border-radius:7px;margin-top:12px}.success{background:#e9f7ed}.warning{background:#fff3cd}.danger{background:#fde8e8}.dados{display:grid;grid-template-columns:minmax(170px,1fr) 2fr;gap:8px 14px}.code{font-family:monospace;font-weight:bold}.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}@media(max-width:560px){.dados{grid-template-columns:1fr}.actions{flex-direction:column}}
+
+.otp-panel{margin-top:16px;padding:14px;border:1px solid #bbb;border-radius:10px;background:#fafafa}
+.otp-panel input{max-width:180px;letter-spacing:.18em;font-weight:700}
+
+</style></head><body><aside aria-label="Ambiente de testes" style="padding:12px;background:#fff3b0;color:#111;border:2px solid #333;font:1rem system-ui"><strong>AUDESC — AMBIENTE DE TESTES.</strong> Use somente dados fictícios e a senha exclusiva de testes. Pagamentos, e-mails e transmissão ao vivo ainda não estão habilitados.</aside>
+<a href="index.html">Voltar ao Audesc</a><h1>Sala de Demonstração</h1>
+<div id="announce" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
+<section id="requestPanel" class="panel" hidden><h2>Solicitar demonstração</h2><p>Informe seu e-mail. Enviaremos um link de validação e um código de 6 dígitos para confirmar o pedido.</p><label class="field">E-mail<input id="email" type="email" autocomplete="email"></label><div class="actions"><button id="sendBtn" type="button">Enviar link e código de validação</button></div><div id="requestStatus" class="status" role="status" aria-live="polite">Informe seu e-mail.</div><div id="otpDemoPanel" class="otp-panel" hidden><h3>Confirmar com código</h3><p>Você pode clicar no link recebido ou digitar o código abaixo.</p><label class="field" for="otpDemo">Código de 6 dígitos</label><input id="otpDemo" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" aria-describedby="otpDemoAjuda"><p id="otpDemoAjuda">Digite somente os seis números recebidos por e-mail.</p><div class="actions"><button id="validarOtpDemo" type="button">Validar código</button><button id="reenviarOtpDemo" type="button">Reenviar link e código</button></div><div id="otpDemoStatus" class="status" role="status" aria-live="polite">Aguardando código.</div></div></section>
+<section id="loadingPanel" class="panel"><h2>Verificando acesso</h2><div id="loadingStatus" class="status">Aguarde enquanto verificamos sua solicitação.</div></section>
+<section id="demoPanel" class="panel" hidden><h2>Sua demonstração está pronta</h2><p>Guarde estes dados. A senha do transmissor não deve ser compartilhada com os ouvintes.</p><div class="dados"><strong>Código da sala</strong><span id="roomCode" class="code"></span><strong>Senha do transmissor</strong><span id="password" class="code"></span><strong>Validade</strong><span id="expires"></span><strong>Limite de ouvintes</strong><span id="listeners"></span><strong>Duração máxima por sessão</strong><span id="duration"></span><strong>Sessões</strong><span id="sessions"></span></div><div class="actions"><button id="openTx" type="button">Abrir como transmissor</button><button id="copyReceiver" type="button">Copiar link para ouvintes</button><button id="copyData" type="button">Copiar dados da demonstração</button></div><div id="demoStatus" class="status success">Demonstração disponível.</div></section>
+<script>
+(()=>{
+const API='https://audesc-events-api-testes.onrender.com',SUPABASE_URL='https://vdtwfqnjfqswliefwccx.supabase.co',SUPABASE_PUBLISHABLE_KEY='sb_publishable_tWszpsCEaIPcM3BDbqls1A_ULBnfV_H';
+const sb=supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY),$=id=>document.getElementById(id);let pedidoId=new URLSearchParams(location.search).get('pedido')||'',demo=null,emailPendenteDemo='';
+function announce(t){const a=$('announce');a.textContent='';setTimeout(()=>a.textContent=t,30)} function status(id,t,k=''){const e=$(id);e.textContent=t;e.className='status'+(k?' '+k:'');announce(t)}
+function fmt(v){return v?new Date(v).toLocaleString('pt-BR'):'-'}
+function showRequest(msg='Informe seu e-mail.',kind=''){ $('loadingPanel').hidden=true;$('demoPanel').hidden=true;$('requestPanel').hidden=false;status('requestStatus',msg,kind)}
+function render(d){demo=d;$('requestPanel').hidden=true;$('loadingPanel').hidden=true;$('demoPanel').hidden=false;$('roomCode').textContent=d.sala_codigo;$('password').textContent=d.senha_transmissor;$('expires').textContent=fmt(d.expira_em);$('listeners').textContent=d.limite_ouvintes+' ouvinte(s)';$('duration').textContent=d.duracao_sessao_minutos+' minutos';$('sessions').textContent=(Math.max(0,Number(d.limite_sessoes)-Number(d.sessoes_utilizadas||0)))+' restante(s) de '+d.limite_sessoes;announce('Sua sala de demonstração está pronta. Código '+d.sala_codigo+'.')}
+async function token(){const {data}=await sb.auth.getSession();return data&&data.session?data.session.access_token:''}
+async function activate(){const tk=await token();if(!tk||!pedidoId){showRequest(pedidoId?'Sua sessão de validação não foi encontrada. Solicite um novo link.':'Informe seu e-mail para solicitar uma demonstração.',pedidoId?'warning':'');return}try{status('loadingStatus','Criando ou recuperando sua sala de demonstração...');const r=await fetch(API+'/demonstracoes/ativar',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+tk},body:JSON.stringify({pedido_id:pedidoId})});const j=await r.json();if(!r.ok)throw new Error(j.error||'Falha ao ativar demonstração.');render(j.demonstracao)}catch(e){$('loadingPanel').hidden=false;status('loadingStatus',e.message,'danger')}}
+async function enviarValidacaoDemo(email){
+ const redirect=location.origin+location.pathname+'?pedido='+encodeURIComponent(pedidoId);
+ const out=await sb.auth.signInWithOtp({email,options:{shouldCreateUser:true,emailRedirectTo:redirect}});
+ if(out.error)throw out.error;
+}
+$('otpDemo').addEventListener('input',e=>{e.target.value=String(e.target.value||'').replace(/\D/g,'').slice(0,6)});
+$('validarOtpDemo').onclick=async()=>{
+ const token=String($('otpDemo').value||'').replace(/\D/g,'');
+ if(!emailPendenteDemo)return status('otpDemoStatus','Informe novamente o e-mail e solicite a validação.','danger');
+ if(token.length!==6){status('otpDemoStatus','Digite os seis números do código recebido.','warning');$('otpDemo').focus();return}
+ $('validarOtpDemo').disabled=true;
+ try{
+  status('otpDemoStatus','Validando código...');
+  const {data,error}=await sb.auth.verifyOtp({email:emailPendenteDemo,token,type:'email'});
+  if(error)throw error;
+  if(!data.session)throw new Error('O Supabase não retornou uma sessão válida.');
+  status('otpDemoStatus','Código confirmado. Preparando sua demonstração.','success');
+  await activate();
+ }catch(e){status('otpDemoStatus',e.message||'Código inválido ou expirado.','danger')}
+ finally{$('validarOtpDemo').disabled=false}
+};
+$('reenviarOtpDemo').onclick=async()=>{
+ if(!emailPendenteDemo)return status('otpDemoStatus','Informe novamente o e-mail antes de reenviar.','warning');
+ $('reenviarOtpDemo').disabled=true;
+ try{status('otpDemoStatus','Solicitando novo link e código...');await enviarValidacaoDemo(emailPendenteDemo);status('otpDemoStatus','Novo e-mail enviado.','success')}
+ catch(e){status('otpDemoStatus',e.message||'Não foi possível reenviar.','danger')}
+ finally{$('reenviarOtpDemo').disabled=false}
+};
+$('sendBtn').onclick=async()=>{
+ const email=$('email').value.trim().toLowerCase();
+ if(!email||!email.includes('@'))return status('requestStatus','Informe um e-mail válido.','warning');
+ $('sendBtn').disabled=true;
+ try{
+  status('requestStatus','Registrando solicitação...');
+  const r=await fetch(API+'/public/demonstracoes/solicitar-link',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email})});
+  const j=await r.json();if(!r.ok)throw new Error(j.error||'Não foi possível solicitar a demonstração.');
+  pedidoId=j.pedido_id;if(!pedidoId)throw new Error('A solicitação não retornou um identificador.');
+  emailPendenteDemo=email;
+  await enviarValidacaoDemo(email);
+  $('otpDemoPanel').hidden=false;
+  status('requestStatus','Enviamos um e-mail com um link e um código de 6 dígitos. Use a opção que preferir. Se não chegar em alguns minutos, verifique a caixa de Spam.','success');
+  status('otpDemoStatus','Digite o código recebido ou use o link do mesmo e-mail.');
+  setTimeout(()=>$('otpDemo').focus(),0);
+ }catch(e){status('requestStatus',e.message||'Erro ao enviar a validação.','danger')}
+ finally{$('sendBtn').disabled=false}
+};
+$('openTx').onclick=()=>{if(!demo)return;try{sessionStorage.setItem('audesc_demo_access',JSON.stringify({roomCode:demo.sala_codigo,password:demo.senha_transmissor,eventName:demo.nome||'Sala de Demonstração Audesc'}))}catch(e){}location.href='live/transmitir.html?room='+encodeURIComponent(demo.sala_codigo)+'&demo=1'};$('copyReceiver').onclick=async()=>{if(!demo)return;const u=new URL('live/receber.html',location.href);u.searchParams.set('room',demo.sala_codigo);await navigator.clipboard.writeText(u.href);status('demoStatus','Link para ouvintes copiado.','success')};$('copyData').onclick=async()=>{if(!demo)return;const u=new URL('live/receber.html',location.href);u.searchParams.set('room',demo.sala_codigo);const txt=`Sala de Demonstração Audesc\nCódigo: ${demo.sala_codigo}\nSenha do transmissor: ${demo.senha_transmissor}\nValidade: ${fmt(demo.expira_em)}\nSessões restantes: ${Math.max(0,demo.limite_sessoes-demo.sessoes_utilizadas)}\nLimite de ouvintes: ${demo.limite_ouvintes}\nDuração máxima: ${demo.duracao_sessao_minutos} minutos\nLink do receptor: ${u.href}`;await navigator.clipboard.writeText(txt);status('demoStatus','Dados da demonstração copiados.','success')};
+sb.auth.onAuthStateChange(()=>activate());activate();
+})();
+</script></body></html>

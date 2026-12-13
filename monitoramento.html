@@ -1,0 +1,154 @@
+<!doctype html><html lang="pt-BR"><head><meta name="robots" content="noindex,nofollow"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://audesc-events-api-testes.onrender.com https://vdtwfqnjfqswliefwccx.supabase.co https://nominatim.openstreetmap.org; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdn.paddle.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: data: https://vdtwfqnjfqswliefwccx.supabase.co https://audesc-events-api-testes.onrender.com; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TESTES — Monitoramento de salas — Audesc</title><style>
+body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;line-height:1.5;margin:0;background:#f7f7f7;color:#111}header,main{max-width:1100px;margin:auto;padding:16px}.panel,.card{background:#fff;border:1px solid #ccc;border-radius:12px;padding:16px;margin:14px 0}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}.summary{font-weight:700;font-size:1.05rem}button,select,input,textarea{font:inherit;padding:10px;border-radius:8px}button{border:0;background:#111;color:#fff;font-weight:700;margin:5px 8px 5px 0;cursor:pointer}.danger{background:#950000}.secondary{background:#555}.status{padding:10px;border:1px solid #aaa;border-radius:8px;background:#f3f3f3}.ok{border-color:#237a3b;background:#e8f6ec}.error{border-color:#a40000;background:#fff0f0}.small{font-size:.95rem;color:#444}.badge{display:inline-block;border:1px solid #777;border-radius:999px;padding:2px 8px;margin-right:6px}audio{width:100%;margin-top:10px}@media(max-width:650px){button{display:block;width:100%;margin:8px 0}.grid{grid-template-columns:1fr}}
+</style></head><body><aside aria-label="Ambiente de testes" style="padding:12px;background:#fff3b0;color:#111;border:2px solid #333;font:1rem system-ui"><strong>AUDESC — AMBIENTE DE TESTES.</strong> Use somente dados fictícios e a senha exclusiva de testes. Pagamentos, e-mails e transmissão ao vivo ainda não estão habilitados.</aside><header><p><a href="admin.html">Voltar para o painel principal</a></p><h1>Monitoramento de salas</h1><p>Visão operacional das transmissões Audesc, incluindo eventos e demonstrações.</p></header><main>
+<section class="panel" id="loginPanel"><h2>Acesso administrativo</h2><label for="adminToken">Senha administrativa</label><input id="adminToken" type="password"><button id="loginBtn" type="button">Entrar</button><div id="loginStatus" class="status" role="status" aria-live="polite">Informe a senha administrativa.</div></section>
+<section id="monitorPanel" hidden><div class="panel"><h2>Resumo</h2><div id="summary" class="summary">Aguardando atualização.</div><p><label for="tipoFiltro">Filtrar tipo de sala</label> <select id="tipoFiltro"><option value="todos">Todas</option><option value="evento">Eventos</option><option value="demonstracao">Demonstrações</option></select> <button id="refreshBtn" type="button">Atualizar agora</button></p><div id="status" class="status" role="status" aria-live="polite">Aguardando.</div></div><section class="panel" id="alertConfigPanel"><h2>Alertas de novas transmissões</h2><p>Escolha quais salas devem gerar aviso e por quais canais.</p><label><input id="alertAtivo" type="checkbox"> Ativar alertas automáticos</label><fieldset><legend>Tipos de sala</legend><label><input id="alertPublico" type="checkbox"> Eventos públicos</label><br><label><input id="alertRestrito" type="checkbox"> Eventos restritos</label><br><label><input id="alertDemo" type="checkbox"> Salas de demonstração</label></fieldset><fieldset><legend>Canais de alerta</legend><label><input id="alertSom" type="checkbox"> Aviso sonoro com esta página aberta</label><br><label><input id="alertNavegador" type="checkbox"> Notificação do navegador com esta página aberta ou em segundo plano</label><br><label><input id="alertEmail" type="checkbox"> E-mail automático</label></fieldset><label for="alertEmails">Destinatários de e-mail, um por linha ou separados por vírgula</label><textarea id="alertEmails" rows="4" style="width:100%;box-sizing:border-box" placeholder="contato@audesc.com"></textarea><p><button id="saveAlertBtn" type="button">Salvar configuração de alertas</button><button id="permissionBtn" class="secondary" type="button">Autorizar notificações do navegador</button><button id="testSoundBtn" class="secondary" type="button">Testar aviso sonoro</button><button id="testEmailBtn" class="secondary" type="button">Enviar e-mail de teste</button></p><div id="alertStatus" class="status" role="status" aria-live="polite">Configuração ainda não carregada.</div></section><section class="panel"><h2>Consumo do LiveKit no mês</h2><div id="consumoLiveKit">Consultando disponibilidade dos dados oficiais do LiveKit.</div><p class="small">O saldo exato depende da Analytics API do LiveKit Cloud e da franquia configurada para o plano.</p></section>
+<section class="panel"><h2>Ao vivo agora</h2><div id="aoVivo"></div></section><section class="panel"><h2>Próximas 24 horas</h2><div id="proximas"></div></section><section class="panel"><h2>Últimas 24 horas</h2><div id="ultimas"></div></section></section></main>
+<script src="https://cdn.jsdelivr.net/npm/livekit-client/dist/livekit-client.umd.min.js"></script><script>
+const API='https://audesc-events-api-testes.onrender.com',SESSION='audesc_admin_session_v1';let token='',dados=null,monitorRoom=null,monitorSala='';
+function esc(s){return String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[m]))}function st(id,msg,cls='',anunciar=true){const e=document.getElementById(id);if(!e)return;e.textContent=msg;e.className='status'+(cls?' '+cls:'');e.setAttribute('aria-live',anunciar?'polite':'off')}async function api(path,opt={}){const h=Object.assign({'Content-Type':'application/json','x-admin-token':token},opt.headers||{}),r=await fetch(API+path,Object.assign({},opt,{headers:h})),j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'Erro na API');return j}function fmt(v){if(!v)return'Não informado';const d=new Date(v);return Number.isNaN(d.getTime())?'Não informado':d.toLocaleString('pt-BR')}function tipoOk(x){const f=document.getElementById('tipoFiltro').value;return f==='todos'||x.tipo_sala===f}
+function cardAgenda(x){return `<article class="card"><h3>${esc(x.titulo||x.sala_codigo)}</h3><p><span class="badge">${x.tipo_sala==='demonstracao'?'Demonstração':'Evento'}</span></p><div class="grid"><div><strong>Sala:</strong> ${esc(x.sala_codigo)}</div><div><strong>Horário:</strong> ${esc(fmt(x.data_evento))}</div><div><strong>Status:</strong> ${esc(x.status_operacao||'—')}</div></div></article>`}
+function render(){
+ if(!dados)return;const f=a=>(a||[]).filter(tipoOk);document.getElementById('summary').textContent=`Salas ao vivo: ${dados.resumo.salas_ao_vivo}. Ouvintes conectados: ${dados.resumo.ouvintes_ao_vivo}. Salas sem transmissor: ${dados.resumo.salas_sem_transmissor}.`;
+ const live=f(dados.ao_vivo),aoVivo=document.getElementById('aoVivo');let audioAtivoBox=null;
+ if(monitorSala){
+   const cardAtual=aoVivo.querySelector(`[data-sala="${CSS.escape(monitorSala)}"]`);
+   const boxAtual=cardAtual?.querySelector('.audioBox')||null;
+   if(boxAtual&&boxAtual.childNodes.length){
+     audioAtivoBox=document.createDocumentFragment();
+     while(boxAtual.firstChild)audioAtivoBox.appendChild(boxAtual.firstChild);
+   }
+ }
+ aoVivo.innerHTML=live.length?live.map(x=>`<article class="card" data-sala="${esc(x.sala_codigo)}"><h3>${esc(x.titulo||x.sala_codigo)}</h3><p><span class="badge">${x.tipo_sala==='demonstracao'?'Demonstração':x.tipo_sala==='evento'?'Evento':'Sala'}</span></p><div class="grid"><div><strong>Sala:</strong> ${esc(x.sala_codigo)}</div><div><strong>Ouvintes:</strong> ${x.ouvintes}</div><div><strong>Transmissor:</strong> ${x.transmissor_presente?'presente':'não conectado'}</div><div><strong>Participantes:</strong> ${x.participantes_total}</div></div><p><button type="button" onclick="ouvir('${encodeURIComponent(x.sala_codigo)}',this)">Ouvir transmissão</button><button class="secondary" type="button" onclick="pararOuvir()">Parar monitoramento</button><button class="danger" type="button" onclick="encerrar('${encodeURIComponent(x.sala_codigo)}',this)">Encerrar transmissão</button></p><div class="status salaStatus" role="status" aria-live="polite">${monitorSala===x.sala_codigo?'Monitoramento de áudio ativo.':'Sala em monitoramento operacional.'}</div><div class="audioBox"></div></article>`).join(''):'<p>Nenhuma sala está ao vivo neste momento.</p>';
+ if(audioAtivoBox&&monitorSala){
+   const novoCard=aoVivo.querySelector(`[data-sala="${CSS.escape(monitorSala)}"]`),box=novoCard?.querySelector('.audioBox');
+   if(box){
+     box.appendChild(audioAtivoBox);
+     const audio=box.querySelector('audio');
+     if(audio)audio.play().catch(()=>{});
+   }else{pararOuvir()}
+ }
+ const p=f(dados.proximas_24h),u=f(dados.ultimas_24h);document.getElementById('proximas').innerHTML=p.length?p.map(cardAgenda).join(''):'<p>Nenhuma sala programada para as próximas 24 horas.</p>';document.getElementById('ultimas').innerHTML=u.length?u.map(cardAgenda).join(''):'<p>Nenhuma sala encontrada nas últimas 24 horas.</p>'
+}
+let assinaturaEstado='';
+function assinaturaMonitoramento(d){
+  if(!d)return '';
+  return JSON.stringify({
+    resumo:d.resumo,
+    salas:(d.ao_vivo||[]).map(x=>[x.sala_codigo,x.ouvintes,x.transmissor_presente]).sort()
+  });
+}
+async function carregar(opcoes={}){
+  const silencioso=opcoes.silencioso===true;
+  const b=document.getElementById('refreshBtn');
+  if(!silencioso){b.disabled=true;st('status','Atualizando monitoramento...','',true)}
+  try{
+    const novo=await api('/admin/monitoramento');
+    const antes=assinaturaEstado;
+    const depois=assinaturaMonitoramento(novo);
+    detectarNovasSalas(novo);
+    dados=novo;assinaturaEstado=depois;render();
+
+    if(!silencioso){
+      st('status','Monitoramento atualizado em '+fmt(dados.atualizado_em)+'.','ok',true);
+    }else if(antes && antes!==depois){
+      st('status','Houve mudança nas salas monitoradas. Dados atualizados.','ok',true);
+      setTimeout(()=>st('status','Monitoramento ativo. Atualizações automáticas silenciosas a cada 30 segundos.','ok',false),2500);
+    }else{
+      st('status','Monitoramento ativo. Atualizações automáticas silenciosas a cada 30 segundos.','ok',false);
+    }
+  }catch(e){
+    if(silencioso)st('status','Falha na atualização automática. Use Atualizar agora para tentar novamente.','error',true);
+    else st('status','Erro: '+e.message,'error',true);
+  }finally{if(!silencioso)b.disabled=false}
+}
+async function carregarConsumoLiveKit(){
+  const el=document.getElementById('consumoLiveKit');
+  if(!el)return;
+  try{
+    const j=await api('/admin/monitoramento/consumo-livekit');
+    const c=j.consumo||{};
+    if(c.disponivel){
+      let txt=`Consumo oficial pela Analytics API: ${Number(c.minutos_consumidos||0)} minutos de participantes neste mês.`;
+      if(c.limite_mensal_minutos!=null){
+        txt+=` Franquia configurada: ${Number(c.limite_mensal_minutos)} minutos. Restam ${Number(c.minutos_restantes||0)} minutos da franquia configurada.`;
+      }else{
+        txt+=' O limite mensal do plano ainda não foi informado ao Audesc, por isso o saldo restante não pode ser calculado.';
+      }
+      el.textContent=txt;
+    }else{
+      el.textContent='Consumo oficial indisponível nesta integração. '+(c.motivo||'Consulte o painel LiveKit Cloud para o saldo exato.');
+    }
+  }catch(e){
+    el.textContent='Não foi possível consultar o consumo do LiveKit: '+e.message;
+  }
+}
+let monitorAudioTimer=null;
+function formatarTempoAudio(segundos){
+  const s=Math.max(0,Math.floor(Number(segundos)||0));
+  const h=Math.floor(s/3600),m=Math.floor((s%3600)/60),ss=s%60;
+  return h>0?`${h}:${String(m).padStart(2,'0')}:${String(ss).padStart(2,'0')}`:`${m}:${String(ss).padStart(2,'0')}`;
+}
+function montarControlesMonitorAudio(box,el){
+  box.innerHTML='';
+  el.autoplay=true;el.controls=false;el.hidden=true;el.setAttribute('aria-hidden','true');
+  box.appendChild(el);
+  const controles=document.createElement('div');
+  controles.className='monitor-audio-controls';
+  controles.innerHTML=`<div><strong>Tempo de escuta:</strong> <span class="monitorAudioTime">0:00</span></div>
+  <div class="grid">
+    <div><button type="button" class="secondary monitorMuteBtn" aria-pressed="false">Silenciar</button></div>
+    <div><label>Volume <input class="monitorVolume" type="range" min="0" max="100" value="100" aria-label="Volume do monitoramento"></label></div>
+  </div>`;
+  box.appendChild(controles);
+  const tempo=controles.querySelector('.monitorAudioTime'),mute=controles.querySelector('.monitorMuteBtn'),volume=controles.querySelector('.monitorVolume');
+  const inicio=Date.now();
+  clearInterval(monitorAudioTimer);
+  monitorAudioTimer=setInterval(()=>{if(tempo)tempo.textContent=formatarTempoAudio((Date.now()-inicio)/1000)},1000);
+  mute.addEventListener('click',()=>{el.muted=!el.muted;mute.textContent=el.muted?'Ativar áudio':'Silenciar';mute.setAttribute('aria-pressed',el.muted?'true':'false')});
+  volume.addEventListener('input',()=>{el.volume=Math.max(0,Math.min(1,Number(volume.value)/100));if(el.volume>0&&el.muted){el.muted=false;mute.textContent='Silenciar';mute.setAttribute('aria-pressed','false')}});
+}
+async function ouvir(salaEnc,btn){
+  const sala=decodeURIComponent(salaEnc),card=btn.closest('.card'),status=card.querySelector('.salaStatus'),box=card.querySelector('.audioBox');
+  status.textContent='Conectando ao áudio da sala...';
+  try{
+    await pararOuvir();
+    const j=await api('/admin/monitoramento/'+encodeURIComponent(sala)+'/token',{method:'POST'});
+    monitorRoom=new LivekitClient.Room();monitorSala=sala;
+    monitorRoom.on(LivekitClient.RoomEvent.TrackSubscribed,track=>{if(track.kind==='audio'){const el=track.attach();montarControlesMonitorAudio(box,el);el.play().catch(()=>{});status.textContent='Monitoramento de áudio ativo.'}});
+    await monitorRoom.connect(j.livekit_url,j.token,{autoSubscribe:true});
+    status.textContent='Conectado à sala. Aguardando áudio do transmissor.';
+  }catch(e){status.textContent='Erro ao monitorar: '+e.message;await pararOuvir()}
+}
+async function pararOuvir(){
+  clearInterval(monitorAudioTimer);monitorAudioTimer=null;
+  if(monitorRoom){try{monitorRoom.disconnect()}catch{}monitorRoom=null;monitorSala=''}
+  document.querySelectorAll('.audioBox').forEach(x=>x.innerHTML='')
+}
+async function encerrar(salaEnc,btn){const sala=decodeURIComponent(salaEnc);if(!confirm('Confirma o encerramento da transmissão da sala '+sala+'? Todos os participantes serão desconectados.'))return;const card=btn.closest('.card'),status=card.querySelector('.salaStatus');btn.disabled=true;status.textContent='Encerrando transmissão...';try{if(monitorSala===sala)await pararOuvir();await api('/admin/monitoramento/'+encodeURIComponent(sala)+'/encerrar',{method:'POST'});status.textContent='Transmissão encerrada pelo administrador.';setTimeout(carregar,500)}catch(e){status.textContent='Erro: '+e.message;btn.disabled=false}}
+let alertConfig=null,salasConhecidasAlertas=null,audioCtxAlert=null;
+function emailsDoCampo(){return [...new Set(String(document.getElementById('alertEmails').value||'').split(/[\n,;]+/).map(x=>x.trim().toLowerCase()).filter(Boolean))]}
+function lerAlertConfigTela(){return {ativo:document.getElementById('alertAtivo').checked,tipos:{evento_publico:document.getElementById('alertPublico').checked,evento_restrito:document.getElementById('alertRestrito').checked,demonstracao:document.getElementById('alertDemo').checked},canais:{som:document.getElementById('alertSom').checked,navegador:document.getElementById('alertNavegador').checked,email:document.getElementById('alertEmail').checked},emails:emailsDoCampo()}}
+function aplicarAlertConfigTela(c){alertConfig=c||{};document.getElementById('alertAtivo').checked=!!c?.ativo;document.getElementById('alertPublico').checked=c?.tipos?.evento_publico!==false;document.getElementById('alertRestrito').checked=c?.tipos?.evento_restrito!==false;document.getElementById('alertDemo').checked=c?.tipos?.demonstracao!==false;document.getElementById('alertSom').checked=c?.canais?.som!==false;document.getElementById('alertNavegador').checked=c?.canais?.navegador===true;document.getElementById('alertEmail').checked=c?.canais?.email===true;document.getElementById('alertEmails').value=(c?.emails||['contato@audesc.com']).join('\n')}
+async function carregarAlertConfig(){try{const j=await api('/admin/monitoramento/configuracao-alertas');alertConfig=j.config||{};aplicarAlertConfigTela(alertConfig);st('alertStatus','Configuração de alertas carregada.','ok',false)}catch(e){st('alertStatus','Erro ao carregar alertas: '+e.message,'error',true)}}
+async function salvarAlertConfig(){const btn=document.getElementById('saveAlertBtn');btn.disabled=true;st('alertStatus','Salvando configuração de alertas...','',true);try{const cfg=lerAlertConfigTela(),j=await api('/admin/monitoramento/configuracao-alertas',{method:'PUT',body:JSON.stringify(cfg)});alertConfig=j.config||cfg;aplicarAlertConfigTela(alertConfig);st('alertStatus','Configuração de alertas salva com sucesso.','ok',true)}catch(e){st('alertStatus','Erro ao salvar alertas: '+e.message,'error',true)}finally{btn.disabled=false}}
+function classeSalaAlerta(x){if(x?.tipo_sala==='demonstracao')return 'demonstracao';return String(x?.tipo_evento||'').toLowerCase()==='restrito'?'evento_restrito':'evento_publico'}
+function salaHabilitadaAlerta(x){return alertConfig?.tipos?.[classeSalaAlerta(x)]!==false}
+function beepNovaSala(){try{audioCtxAlert=audioCtxAlert||new (window.AudioContext||window.webkitAudioContext)();const osc=audioCtxAlert.createOscillator(),gain=audioCtxAlert.createGain();osc.frequency.value=880;gain.gain.value=.08;osc.connect(gain).connect(audioCtxAlert.destination);osc.start();osc.stop(audioCtxAlert.currentTime+.18)}catch(e){}}
+async function pedirPermissaoNotificacao(){if(!('Notification' in window)){st('alertStatus','Este navegador não oferece notificações do sistema.','error',true);return}try{const p=await Notification.requestPermission();st('alertStatus',p==='granted'?'Notificações do navegador autorizadas.':'Notificações do navegador não foram autorizadas.',p==='granted'?'ok':'error',true)}catch(e){st('alertStatus','Não foi possível solicitar permissão de notificação.','error',true)}}
+function dispararAlertasLocais(novas){if(!alertConfig?.ativo||!novas.length)return;const elegiveis=novas.filter(salaHabilitadaAlerta);if(!elegiveis.length)return;if(alertConfig.canais?.som)beepNovaSala();if(alertConfig.canais?.navegador&&'Notification' in window&&Notification.permission==='granted'){for(const s of elegiveis){try{new Notification('Audesc: transmissão iniciada',{body:(s.titulo||s.sala_codigo)+' — sala '+s.sala_codigo,tag:'audesc-'+s.sala_codigo})}catch(e){}}}}
+function detectarNovasSalas(d){const atuais=new Map((d?.ao_vivo||[]).map(x=>[String(x.sala_codigo),x]));if(salasConhecidasAlertas===null){salasConhecidasAlertas=new Set(atuais.keys());return}const novas=[...atuais.entries()].filter(([codigo])=>!salasConhecidasAlertas.has(codigo)).map(([,x])=>x);salasConhecidasAlertas=new Set(atuais.keys());if(novas.length)dispararAlertasLocais(novas)}
+
+async function testarEmailAlerta(){
+  const btn=document.getElementById('testEmailBtn'),emails=emailsDoCampo();
+  if(!emails.length){st('alertStatus','Informe pelo menos um endereço de e-mail válido para testar.','error',true);return}
+  btn.disabled=true;st('alertStatus','Enviando e-mail de teste...','',true);
+  try{
+    const j=await api('/admin/monitoramento/testar-email',{method:'POST',body:JSON.stringify({emails})});
+    st('alertStatus','E-mail de teste enviado pelo Resend para: '+emails.join(', ')+'.','ok',true);
+  }catch(e){st('alertStatus','Erro no teste de e-mail: '+e.message,'error',true)}
+  finally{btn.disabled=false}
+}
+async function entrar(){token=token||document.getElementById('adminToken').value.trim();if(!token){st('loginStatus','Informe a senha.','error');return}st('loginStatus','Validando acesso...');try{dados=await api('/admin/monitoramento');assinaturaEstado=assinaturaMonitoramento(dados);salasConhecidasAlertas=new Set((dados.ao_vivo||[]).map(x=>String(x.sala_codigo)));sessionStorage.setItem(SESSION,JSON.stringify({token}));document.getElementById('loginPanel').hidden=true;document.getElementById('monitorPanel').hidden=false;render();st('status','Monitoramento carregado. Atualizações automáticas serão silenciosas.','ok',true);carregarConsumoLiveKit();carregarAlertConfig()}catch(e){token='';st('loginStatus','Acesso não autorizado ou erro: '+e.message,'error')}}
+document.getElementById('loginBtn').onclick=entrar;document.getElementById('refreshBtn').onclick=()=>{carregar();carregarConsumoLiveKit()};document.getElementById('tipoFiltro').onchange=render;document.getElementById('saveAlertBtn').onclick=salvarAlertConfig;document.getElementById('permissionBtn').onclick=pedirPermissaoNotificacao;document.getElementById('testSoundBtn').onclick=()=>{beepNovaSala();st('alertStatus','Aviso sonoro testado.','ok',true)};document.getElementById('testEmailBtn').onclick=testarEmailAlerta;try{const s=JSON.parse(sessionStorage.getItem(SESSION)||'null');if(s?.token)token=s.token}catch{}if(token)entrar();setInterval(()=>{if(!document.getElementById('monitorPanel').hidden)carregar({silencioso:true})},30000);
+</script></body></html>

@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="pt-BR">
+<head><meta name="robots" content="noindex,nofollow"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://audesc-events-api-testes.onrender.com https://vdtwfqnjfqswliefwccx.supabase.co https://nominatim.openstreetmap.org; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdn.paddle.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: data: https://vdtwfqnjfqswliefwccx.supabase.co https://audesc-events-api-testes.onrender.com; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TESTES — Gerenciar e-mails — Audesc</title>
+<style>
+body{font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;line-height:1.5;margin:0;background:#f7f7f7;color:#111}
+header,main{max-width:1100px;margin:0 auto;padding:20px}
+.panel,.card{background:#fff;border:1px solid #ddd;border-radius:12px;padding:18px;margin-top:16px}
+label{display:block;font-weight:700;margin-top:12px}
+input,textarea,select,button{font:inherit}
+input,textarea,select{width:100%;box-sizing:border-box;padding:10px;margin-top:5px;border:1px solid #999;border-radius:8px;background:#fff;color:#111}
+textarea{min-height:140px}
+button{margin:8px 8px 0 0;padding:10px 14px;border:0;border-radius:8px;cursor:pointer;font-weight:700;background:#111;color:#fff}
+button.secondary{background:#555}.danger{background:#9b0000}.ok{background:#126b2e}
+.status{margin-top:12px;padding:10px;border-radius:8px;border:1px solid #aaa;background:#f0f0f0}
+.success{border-color:#237a3b;background:#e8f6ec}.error{border-color:#a40000;background:#fff0f0}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
+.email-item{border-top:1px solid #ddd;padding:10px 0}
+.badge{display:inline-block;padding:3px 8px;border-radius:999px;background:#eee;margin-right:6px;font-size:.9rem}
+.badge-confiavel{background:#e8f6ec}.badge-bloqueado{background:#fff0f0}.badge-comum{background:#eee}
+.small{font-size:.95rem;color:#444}
+</style>
+</head>
+<body><aside aria-label="Ambiente de testes" style="padding:12px;background:#fff3b0;color:#111;border:2px solid #333;font:1rem system-ui"><strong>AUDESC — AMBIENTE DE TESTES.</strong> Use somente dados fictícios e a senha exclusiva de testes. Pagamentos, e-mails e transmissão ao vivo ainda não estão habilitados.</aside>
+<header>
+<a href="admin.html">Voltar para o Painel Principal</a>
+<h1>Gerenciar e-mails</h1>
+<p>Controle e-mails de organizadores de eventos e de usuários cadastrados para receber notificações.</p>
+</header>
+<main>
+<section class="panel" id="loginPanel">
+<h2>Acesso administrativo</h2>
+<label for="adminToken">Senha administrativa</label>
+<input id="adminToken" type="password">
+<button id="loginBtn" type="button">Entrar</button>
+<div id="loginStatus" class="status" role="status" aria-live="polite" aria-atomic="true">Informe a senha administrativa.</div>
+</section>
+
+<section class="panel" id="contentPanel" style="display:none">
+<h2>E-mails cadastrados</h2>
+<div class="grid">
+<div>
+<label for="busca">Buscar</label>
+<input id="busca" type="search" placeholder="Digite e-mail ou status">
+</div>
+<div>
+<label for="filtroPais">País do primeiro cadastro</label>
+<select id="filtroPais">
+<option value="todos">Todos os países</option>
+</select>
+</div>
+<div>
+<label for="filtroUnidade">Unidade administrativa do primeiro cadastro</label>
+<select id="filtroUnidade" disabled>
+<option value="todos">Todas as unidades administrativas</option>
+</select>
+</div>
+<div>
+<label for="filtro">Situação / origem</label>
+<select id="filtro">
+<option value="todos">Todos</option>
+<option value="comum">Comuns</option>
+<option value="confiavel">Confiáveis</option>
+<option value="bloqueado">Bloqueados</option>
+<option value="eventos">Usaram cadastro de eventos</option>
+<option value="notificacoes">Cadastrados para notificações</option>
+</select>
+</div>
+</div>
+
+<p>
+<button type="button" onclick="selecionarTodos()">Selecionar exibidos</button>
+<button type="button" onclick="limparSelecao()" class="secondary">Limpar seleção</button>
+<button type="button" onclick="alterarStatus('confiavel')" class="ok">Classificar como confiável</button>
+<button type="button" onclick="alterarStatus('comum')" class="secondary">Classificar como comum</button>
+<button type="button" onclick="alterarStatus('bloqueado')" class="danger">Bloquear</button>
+<button type="button" onclick="excluirSelecionados()" class="danger">Excluir selecionados</button>
+</p>
+
+<div id="resumo" class="status">Aguardando carregamento.</div>
+<div id="listaEmails"></div>
+
+<h2>Enviar mensagem aos e-mails selecionados</h2>
+<div class="card">
+<label for="assunto">Assunto</label>
+<input id="assunto">
+<label for="mensagem">Mensagem</label>
+<textarea id="mensagem"></textarea>
+<label for="anexos">Anexos opcionais</label>
+<input id="anexos" type="file" multiple>
+<p class="small">Para evitar arquivos muito grandes, envie poucos anexos. O envio será feito pelo Resend.</p>
+<button type="button" onclick="enviarMensagem()">Enviar mensagem</button>
+</div>
+
+<div id="status" class="status" role="status" aria-live="polite" aria-atomic="true">Pronto.</div>
+</section>
+</main>
+
+<script>
+const API_URL='https://audesc-events-api-testes.onrender.com';
+const SESSION_KEY='audesc_admin_session_v1';
+let ADMIN_TOKEN='';
+let emails=[];
+
+function status(id,msg,cls){const el=document.getElementById(id);if(!el)return;el.className='status'+(cls?' '+cls:'');el.textContent='';requestAnimationFrame(()=>{el.textContent=msg})}
+function esc(s){return String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[m]))}
+async function api(path, options={}){
+ const headers=Object.assign({'Content-Type':'application/json','x-admin-token':ADMIN_TOKEN}, options.headers||{});
+ const res=await fetch(API_URL+path,Object.assign({},options,{headers}));
+ const json=await res.json().catch(()=>({}));
+ if(!res.ok) throw new Error(json.error||'Erro na API');
+ return json;
+}
+
+function selecionados(){return [...document.querySelectorAll('.emailCheck:checked')].map(c=>c.value)}
+function chavePais(e){return String(e.primeiro_pais_codigo||e.primeiro_pais||'').trim()}
+function chaveUnidade(e){return String(e.primeira_unidade_codigo||e.primeira_unidade||'').trim()}
+function nomePais(e){return String(e.primeiro_pais||e.primeiro_pais_codigo||'Não informado').trim()}
+function nomeUnidade(e){return String(e.primeira_unidade||e.primeira_unidade_codigo||'Não informada').trim()}
+function atualizarFiltroPaises(){
+ const sel=document.getElementById('filtroPais'),atual=sel.value;
+ const mapa=new Map();
+ emails.forEach(e=>{const k=chavePais(e);if(k&&!mapa.has(k))mapa.set(k,nomePais(e))});
+ sel.innerHTML='<option value="todos">Todos os países</option>'+[...mapa.entries()].sort((a,b)=>a[1].localeCompare(b[1],'pt-BR')).map(([k,n])=>`<option value="${esc(k)}">${esc(n)}</option>`).join('');
+ if([...sel.options].some(o=>o.value===atual))sel.value=atual;
+ atualizarFiltroUnidades(false);
+}
+function atualizarFiltroUnidades(anunciar=true){
+ const pais=document.getElementById('filtroPais').value,sel=document.getElementById('filtroUnidade'),atual=sel.value;
+ const mapa=new Map();
+ emails.filter(e=>pais==='todos'||chavePais(e)===pais).forEach(e=>{const k=chaveUnidade(e);if(k&&!mapa.has(k))mapa.set(k,nomeUnidade(e))});
+ sel.innerHTML='<option value="todos">Todas as unidades administrativas</option>'+[...mapa.entries()].sort((a,b)=>a[1].localeCompare(b[1],'pt-BR')).map(([k,n])=>`<option value="${esc(k)}">${esc(n)}</option>`).join('');
+ sel.disabled=pais==='todos';
+ if(!sel.disabled&&[...sel.options].some(o=>o.value===atual))sel.value=atual;else sel.value='todos';
+ if(anunciar)status('resumo',pais==='todos'?'Filtro de país removido. Exibindo todos os países.':'País selecionado. Escolha uma unidade administrativa se desejar refinar o filtro.','');
+ render();
+}
+function filtrar(){
+ const q=(document.getElementById('busca').value||'').toLowerCase().trim();
+ const f=document.getElementById('filtro').value;
+ const pais=document.getElementById('filtroPais').value;
+ const unidade=document.getElementById('filtroUnidade').value;
+ return emails.filter(e=>{
+  const texto=[e.email,e.status,e.observacao,e.primeiro_pais,e.primeira_unidade].join(' ').toLowerCase();
+  if(q && !texto.includes(q)) return false;
+  if(pais!=='todos'&&chavePais(e)!==pais) return false;
+  if(unidade!=='todos'&&chaveUnidade(e)!==unidade) return false;
+  if(f==='todos') return true;
+  if(f==='eventos') return e.origem_eventos;
+  if(f==='notificacoes') return e.origem_notificacoes;
+  return e.status===f;
+ });
+}
+function renderResumo(){
+ document.getElementById('resumo').textContent=`Total: ${emails.length}. Exibidos: ${filtrar().length}. Selecionados: ${selecionados().length}.`;
+}
+function atualizarSelecao(c){renderResumo();status('status',c.checked?'E-mail selecionado.':'E-mail removido da seleção.','success')}
+function render(){
+ const lista=filtrar();
+ const root=document.getElementById('listaEmails');
+ root.innerHTML='';
+ renderResumo();
+ if(!lista.length){root.innerHTML='<p>Nenhum e-mail encontrado.</p>';return}
+ lista.forEach(e=>{
+  const div=document.createElement('div');
+  div.className='email-item';
+  div.innerHTML=`
+   <label>
+    <input class="emailCheck" type="checkbox" value="${esc(e.email)}" onchange="atualizarSelecao(this)">
+    ${esc(e.email)}
+   </label>
+   <p>
+    <span class="badge badge-${esc(e.status||'comum')}">${esc(e.status||'comum')}</span>
+    ${e.origem_eventos?'<span class="badge">eventos</span>':''}
+    ${e.origem_notificacoes?'<span class="badge">notificações</span>':''}
+   </p>
+   <p class="small">
+    País do primeiro cadastro: ${esc(nomePais(e))}<br>
+    Unidade administrativa do primeiro cadastro: ${esc(nomeUnidade(e))}<br>
+    Eventos cadastrados: ${e.total_eventos||0}<br>
+    Notificações ativas: ${e.notificacoes_ativas?'sim':'não'}<br>
+    Notificações validadas: ${e.notificacoes_validadas?'sim':'não'}<br>
+    Total de envios automáticos/administrativos: ${e.total_envios||0}<br>
+    Último envio: ${e.ultimo_envio?new Date(e.ultimo_envio).toLocaleString('pt-BR'):'nenhum'}
+    ${e.ultimo_envio_tipo?'<br>Tipo do último envio: '+esc(e.ultimo_envio_tipo):''}
+    ${e.ultimo_envio_status?'<br>Status do último envio: '+esc(e.ultimo_envio_status):''}
+    ${e.observacao?'<br>Observação: '+esc(e.observacao):''}
+   </p>`;
+  root.appendChild(div);
+ });
+}
+async function carregar(){
+ status('status','Carregando e-mails...','');
+ const data=await api('/admin/emails');
+ emails=data.emails||[];
+ atualizarFiltroPaises();
+ render();
+ status('status','E-mails carregados.','success');
+}
+function selecionarTodos(){document.querySelectorAll('.emailCheck').forEach(c=>c.checked=true);renderResumo();status('status','Todos os e-mails exibidos foram selecionados.','success')}
+function limparSelecao(){document.querySelectorAll('.emailCheck').forEach(c=>c.checked=false);renderResumo();status('status','Seleção de e-mails limpa.','success')}
+async function alterarStatus(novoStatus){
+ const lista=selecionados();
+ if(!lista.length){status('status','Selecione ao menos um e-mail.','error');return}
+ try{await api('/admin/emails/status',{method:'PATCH',body:JSON.stringify({emails:lista,status:novoStatus})});await carregar();const rotulo=novoStatus==='confiavel'?'confiável':novoStatus==='bloqueado'?'bloqueado':'comum';status('status',`${lista.length} e-mail${lista.length===1?'':'s'} classificado${lista.length===1?'':'s'} como ${rotulo} com sucesso.`,'success')}
+ catch(e){status('status','Erro: '+e.message,'error')}
+}
+async function excluirSelecionados(){
+ const lista=selecionados();
+ if(!lista.length){status('status','Selecione ao menos um e-mail.','error');return}
+ if(!confirm('Excluir os e-mails selecionados das notificações e da lista de controle? Eventos já cadastrados serão preservados.')) return;
+ try{await api('/admin/emails',{method:'DELETE',body:JSON.stringify({emails:lista})});await carregar();status('status',`${lista.length} e-mail${lista.length===1?'':'s'} excluído${lista.length===1?'':'s'} da base de controle e notificações com sucesso.`,'success')}
+ catch(e){status('status','Erro: '+e.message,'error')}
+}
+function arquivoParaBase64(file){
+ return new Promise((resolve,reject)=>{
+  const reader=new FileReader();
+  reader.onload=()=>resolve(String(reader.result).split(',')[1]||'');
+  reader.onerror=reject;
+  reader.readAsDataURL(file);
+ });
+}
+async function coletarAnexos(){
+ const input=document.getElementById('anexos');
+ const files=[...(input.files||[])].slice(0,3);
+ const anexos=[];
+ for(const file of files){anexos.push({filename:file.name,content:await arquivoParaBase64(file)})}
+ return anexos;
+}
+async function enviarMensagem(){
+ const lista=selecionados();
+ if(!lista.length){status('status','Selecione ao menos um e-mail.','error');return}
+ const assunto=document.getElementById('assunto').value.trim();
+ const mensagem=document.getElementById('mensagem').value.trim();
+ if(!assunto||!mensagem){status('status','Informe assunto e mensagem.','error');return}
+ try{
+  status('status','Preparando envio...','');
+  const anexos=await coletarAnexos();
+  await api('/admin/emails/enviar-mensagem',{method:'POST',body:JSON.stringify({emails:lista,assunto,mensagem,anexos})});
+  status('status',`Mensagem enviada com sucesso para ${lista.length} e-mail${lista.length===1?'':'s'}.`,'success');
+ }catch(e){status('status','Erro ao enviar: '+e.message,'error')}
+}
+document.getElementById('busca').addEventListener('input',render);
+document.getElementById('filtro').addEventListener('change',()=>{render();status('status','Filtro de situação ou origem aplicado.','success')});
+document.getElementById('filtroPais').addEventListener('change',()=>atualizarFiltroUnidades(true));
+document.getElementById('filtroUnidade').addEventListener('change',()=>{render();status('status',document.getElementById('filtroUnidade').value==='todos'?'Filtro de unidade administrativa removido.':'Filtro de unidade administrativa aplicado.','success')});
+async function entrar(){
+ if(!ADMIN_TOKEN) ADMIN_TOKEN=document.getElementById('adminToken').value.trim();
+ if(!ADMIN_TOKEN){status('loginStatus','Informe a senha.','error');return}
+ try{
+  status('loginStatus','Validando...','');
+  await api('/admin/emails');
+  sessionStorage.setItem(SESSION_KEY,JSON.stringify({token:ADMIN_TOKEN}));
+  document.getElementById('loginPanel').style.display='none';
+  document.getElementById('contentPanel').style.display='';
+  await carregar();
+ }catch(e){
+  ADMIN_TOKEN='';
+  sessionStorage.removeItem(SESSION_KEY);
+  status('loginStatus','Erro: '+e.message,'error');
+ }
+}
+document.getElementById('loginBtn').onclick=entrar;
+try{
+ const s=JSON.parse(sessionStorage.getItem(SESSION_KEY)||'null');
+ if(s?.token) ADMIN_TOKEN=s.token;
+}catch{}
+if(ADMIN_TOKEN) entrar();
+</script>
+</body>
+</html>

@@ -1,0 +1,173 @@
+<!doctype html><html lang="pt-BR"><head><meta name="robots" content="noindex,nofollow"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://audesc-events-api-testes.onrender.com https://vdtwfqnjfqswliefwccx.supabase.co https://nominatim.openstreetmap.org; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdn.paddle.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: data: https://vdtwfqnjfqswliefwccx.supabase.co https://audesc-events-api-testes.onrender.com; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TESTES — Receber notificações — Audesc</title><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><style>body{font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;line-height:1.5;margin:0;background:#f7f7f7;color:#111}header,main{max-width:1000px;margin:0 auto;padding:20px}.panel,.card{background:#fff;border:1px solid #ddd;border-radius:12px;padding:18px;margin-top:16px}label{display:block;font-weight:700;margin-top:12px}input,select,button{font:inherit}input,select{width:100%;box-sizing:border-box;padding:11px;margin-top:6px;border:1px solid #999;border-radius:8px}button,.button-link{display:inline-block;margin:8px 8px 0 0;padding:11px 14px;border:0;border-radius:8px;cursor:pointer;font-weight:700;background:#111;color:#fff;text-decoration:none}.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}.status{margin-top:12px;padding:10px;border-radius:8px;border:1px solid #aaa;background:#f0f0f0}.success{border-color:#237a3b;background:#e8f6ec}.error{border-color:#a40000;background:#fff0f0}.small{font-size:.95rem;color:#444}.badge{display:inline-block;padding:3px 8px;border-radius:999px;background:#eee;margin-right:6px;font-size:.9rem}.live{border-left:8px solid #237a3b}.live-badge{background:#dff6e8;color:#064d20}.past{opacity:.78}.share button{background:#444}.hidden{display:none}</style></head><body><aside aria-label="Ambiente de testes" style="padding:12px;background:#fff3b0;color:#111;border:2px solid #333;font:1rem system-ui"><strong>AUDESC — AMBIENTE DE TESTES.</strong> Use somente dados fictícios e a senha exclusiva de testes. Pagamentos, e-mails e transmissão ao vivo ainda não estão habilitados.</aside><header><a href="eventos.html">Voltar para eventos</a><h1>Receber notificações</h1></header><main><section class="panel"><form id="formPrefs"><label for="email">E-mail</label><input id="email" name="email" type="email" required><div class="grid"><div><label for="pais">País de interesse</label><select id="pais" name="pais"><option value="Brasil" selected>Brasil</option><option value="Angola">Angola</option><option value="Cabo Verde">Cabo Verde</option><option value="Guiné-Bissau">Guiné-Bissau</option><option value="Guiné Equatorial">Guiné Equatorial</option><option value="Moçambique">Moçambique</option><option value="Portugal">Portugal</option><option value="São Tomé e Príncipe">São Tomé e Príncipe</option><option value="Timor-Leste">Timor-Leste</option><option value="Outros">Outros</option></select></div><div><label for="uf" id="ufLabel">Unidade federativa de interesse</label><select id="uf" name="uf"><option value="">Selecione</option></select></div></div><input type="hidden" id="pais_codigo" name="pais_codigo"><input type="hidden" id="unidade_codigo" name="unidade_codigo"><div class="hidden" aria-hidden="true"><label for="website">Não preencha</label><input id="website" name="website" tabindex="-1" autocomplete="off"></div><button id="submitBtn" type="submit">Confirmar notificações</button>
+<div id="status" class="status" role="status" aria-live="polite">Aguardando preenchimento.</div>
+</form>
+<div id="codigoPanel" class="card hidden">
+<h2>Confirmar com código</h2>
+<p>Enviamos para o seu e-mail um link de confirmação e um código numérico. Você pode usar a opção que preferir.</p>
+<label for="codigoOtp">Código de 6 dígitos</label>
+<input id="codigoOtp" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" aria-describedby="codigoAjuda">
+<p id="codigoAjuda" class="small">Digite somente os seis números recebidos por e-mail.</p>
+<button id="validarCodigoBtn" type="button">Validar código</button>
+<button id="reenviarCodigoBtn" type="button">Reenviar link e código</button>
+<div id="codigoStatus" class="status" role="status" aria-live="polite">Aguardando o código.</div>
+</div>
+</section></main><script src="data/paises-unidades.js"></script>
+<script src="data/paises-disponiveis.js"></script><script>
+const API_URL='https://audesc-events-api-testes.onrender.com',SUPABASE_URL='https://vdtwfqnjfqswliefwccx.supabase.co',SUPABASE_PUBLISHABLE_KEY='sb_publishable_tWszpsCEaIPcM3BDbqls1A_ULBnfV_H';const sb=supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
+
+const unidadesAdministrativas = window.AUDESC_UNIDADES_ADMINISTRATIVAS || {};
+
+function criarOpcao(valor,texto){const opt=document.createElement('option');opt.value=valor;opt.textContent=texto||valor;return opt}
+function preencherUnidadeAdministrativa(paisSelect, localSelect, labelEl){
+ const dados=unidadesAdministrativas[paisSelect.value];
+ localSelect.innerHTML='';
+ localSelect.appendChild(criarOpcao('','Selecione'));
+ if(dados){
+  if(labelEl) labelEl.textContent=dados.rotulo;
+  dados.opcoes.forEach(item=>{
+   if(Array.isArray(item)) localSelect.appendChild(criarOpcao(item[0], item[1]+' ('+item[0]+')'));
+   else localSelect.appendChild(criarOpcao(item,item));
+  });
+  localSelect.disabled=false;
+  localSelect.value=dados.padrao||'';
+ }else{
+  if(labelEl) labelEl.textContent='Local';
+  localSelect.value='';
+  localSelect.disabled=true;
+ }
+}
+
+function st(m,c){const el=document.getElementById('status');el.textContent=m;el.className='status'+(c?' '+c:'')}
+const paisPreferencia=document.getElementById('pais'),ufPreferencia=document.getElementById('uf'),ufLabel=document.getElementById('ufLabel');
+function atualizarCodigosPreferencia(){
+ const pais=paisPreferencia.value;
+ const opt=ufPreferencia.options[ufPreferencia.selectedIndex];
+ document.getElementById('pais_codigo').value=window.AUDESC_LOCAIS?.codigoPaisISO(pais)||'';
+ document.getElementById('unidade_codigo').value=window.AUDESC_LOCAIS?.codigoUnidade(pais,ufPreferencia.value,opt?.textContent)||ufPreferencia.value||'';
+}
+function atualizarPreferenciaLocal(){
+ preencherUnidadeAdministrativa(paisPreferencia,ufPreferencia,ufLabel);
+ atualizarCodigosPreferencia();
+}
+window.AUDESC_LOCAIS?.preencherSelectPaises(paisPreferencia, paisPreferencia?.value || 'Brasil', {incluirEspeciais:true});
+paisPreferencia.addEventListener('change',atualizarPreferenciaLocal);
+ufPreferencia.addEventListener('change',atualizarCodigosPreferencia);
+atualizarPreferenciaLocal();
+let emailPendente='';
+
+function statusCodigo(m,c){
+ const el=document.getElementById('codigoStatus');
+ el.textContent=m;
+ el.className='status'+(c?' '+c:'');
+}
+function mostrarCodigo(){
+ const panel=document.getElementById('codigoPanel');
+ panel.classList.remove('hidden');
+ setTimeout(()=>document.getElementById('codigoOtp').focus(),0);
+}
+function urlConfirmacao(){
+ return location.origin+location.pathname.replace('notificacoes.html','notificacoes-confirmadas.html');
+}
+async function enviarLinkECodigo(email){
+ const {error}=await sb.auth.signInWithOtp({
+  email,
+  options:{emailRedirectTo:urlConfirmacao()}
+ });
+ if(error)throw error;
+}
+async function ativarNotificacoesComSessao(session){
+ if(!session?.access_token)throw new Error('O Supabase não retornou uma sessão válida.');
+ const r=await fetch(API_URL+'/notificacoes/ativar',{
+  method:'POST',
+  headers:{'Content-Type':'application/json','Authorization':'Bearer '+session.access_token}
+ });
+ const j=await r.json().catch(()=>({}));
+ if(!r.ok)throw new Error(j.error||'Não foi possível ativar as notificações.');
+ return j;
+}
+
+document.getElementById('codigoOtp').addEventListener('input',e=>{
+ e.target.value=String(e.target.value||'').replace(/\D/g,'').slice(0,6);
+});
+
+document.getElementById('validarCodigoBtn').onclick=async()=>{
+ const btn=document.getElementById('validarCodigoBtn');
+ const token=String(document.getElementById('codigoOtp').value||'').replace(/\D/g,'');
+ if(!emailPendente){
+  statusCodigo('Informe o e-mail novamente e solicite a confirmação.','error');
+  return;
+ }
+ if(token.length!==6){
+  statusCodigo('Digite os seis números do código recebido por e-mail.','error');
+  document.getElementById('codigoOtp').focus();
+  return;
+ }
+ btn.disabled=true;
+ statusCodigo('Validando código...','');
+ try{
+  const {data,error}=await sb.auth.verifyOtp({email:emailPendente,token,type:'email'});
+  if(error)throw error;
+  await ativarNotificacoesComSessao(data.session);
+  statusCodigo('Código confirmado. Seu e-mail foi validado e as notificações estão ativas.','success');
+  st('E-mail validado com sucesso. Suas notificações estão ativas.','success');
+  document.getElementById('codigoOtp').value='';
+ }catch(err){
+  statusCodigo('Erro: '+(err.message||'código inválido ou expirado.'),'error');
+ }finally{
+  btn.disabled=false;
+ }
+};
+
+document.getElementById('reenviarCodigoBtn').onclick=async()=>{
+ const btn=document.getElementById('reenviarCodigoBtn');
+ if(!emailPendente){
+  statusCodigo('Informe novamente o e-mail no formulário antes de reenviar.','error');
+  return;
+ }
+ btn.disabled=true;
+ statusCodigo('Solicitando novo link e código...','');
+ try{
+  await enviarLinkECodigo(emailPendente);
+  statusCodigo('Novo e-mail enviado. Verifique sua caixa de entrada.','success');
+ }catch(err){
+  statusCodigo('Erro: '+(err.message||'não foi possível reenviar agora.'),'error');
+ }finally{
+  btn.disabled=false;
+ }
+};
+
+document.getElementById('formPrefs').onsubmit=async(e)=>{
+ e.preventDefault();
+ const btn=document.getElementById('submitBtn');
+ btn.disabled=true;
+ st('Salvando preferências...','');
+ atualizarCodigosPreferencia();
+ const data=Object.fromEntries(new FormData(e.target).entries());
+ data.receber_todos=false;
+ try{
+  const r=await fetch(API_URL+'/notificacoes/solicitar',{
+   method:'POST',
+   headers:{'Content-Type':'application/json'},
+   body:JSON.stringify(data)
+  });
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(j.error||'Não foi possível salvar.');
+
+  emailPendente=String(data.email||'').trim().toLowerCase();
+
+  if(j.ja_validado){
+   document.getElementById('codigoPanel').classList.add('hidden');
+   st('E-mail já validado. Suas preferências foram atualizadas com sucesso.','success');
+  }else{
+   await enviarLinkECodigo(emailPendente);
+   mostrarCodigo();
+   st('Enviamos um e-mail com duas opções de confirmação: um link e um código de 6 dígitos. Use a opção que preferir.','success');
+   statusCodigo('Digite o código de 6 dígitos recebido ou, se preferir, use o link enviado no mesmo e-mail.','');
+  }
+ }catch(err){
+  st('Erro: '+(err.message||'não foi possível salvar.'),'error');
+ }finally{
+  btn.disabled=false;
+ }
+};
+</script></body></html>

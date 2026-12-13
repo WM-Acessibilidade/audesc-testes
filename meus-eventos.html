@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head><meta name="robots" content="noindex,nofollow"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://audesc-events-api-testes.onrender.com https://vdtwfqnjfqswliefwccx.supabase.co https://nominatim.openstreetmap.org; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdn.paddle.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: data: https://vdtwfqnjfqswliefwccx.supabase.co https://audesc-events-api-testes.onrender.com; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TESTES — Audesc - Meus Eventos</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+body{font-family:Arial,sans-serif;max-width:1000px;margin:0 auto;padding:20px;line-height:1.5}
+input,button{padding:10px;font-size:1rem}
+button{cursor:pointer;border-radius:8px;border:1px solid #333}
+.card{border:1px solid #ccc;border-radius:8px;padding:16px;margin:16px 0;background:#fff}
+.status{font-weight:bold}
+.msg{padding:12px;border:1px solid #ccc;border-radius:8px;background:#f6f6f6;margin:16px 0}
+.success{border-color:#237a3b;background:#e8f6ec}
+.error{border-color:#a40000;background:#fff0f0}
+.small{font-size:.95rem;color:#444}
+.toplink{margin-bottom:16px}.skiplinks a{display:inline-block;margin-right:12px}.card h3 a{color:#0645ad}.filtros-eventos{border:1px solid #ccc;border-radius:8px;padding:12px;margin:16px 0;background:#fff}.filtros-eventos label{display:block;margin:8px 0}
+
+.otp-panel{margin-top:16px;padding:14px;border:1px solid #bbb;border-radius:10px;background:#fafafa}
+.otp-panel input{max-width:180px;letter-spacing:.18em;font-weight:700}
+
+</style>
+</head>
+<body><aside aria-label="Ambiente de testes" style="padding:12px;background:#fff3b0;color:#111;border:2px solid #333;font:1rem system-ui"><strong>AUDESC — AMBIENTE DE TESTES.</strong> Use somente dados fictícios e a senha exclusiva de testes. Pagamentos, e-mails e transmissão ao vivo ainda não estão habilitados.</aside>
+<p class="toplink"><a href="eventos.html">← Voltar para eventos públicos</a></p>
+
+<h1>Meus Eventos</h1>
+
+<section id="loginBox">
+<p>Informe seu e-mail para receber um link de acesso e um código de 6 dígitos.</p>
+<p>Por questão de segurança, clique em Sair ou feche o navegador quando terminar.</p>
+
+<label for="email">E-mail</label><br>
+<input id="email" type="email" autocomplete="email" placeholder="seuemail@exemplo.com" style="width:100%;max-width:420px">
+<button id="enviarLink" type="button">Enviar link e código de acesso</button>
+
+<div id="loginStatus" class="msg" role="status" aria-live="polite" aria-atomic="true">Aguardando e-mail.</div>
+<div id="otpMeusPanel" class="otp-panel" hidden>
+<h2>Entrar com código</h2>
+<p>Você pode clicar no link recebido ou digitar aqui o código de 6 dígitos.</p>
+<label for="otpMeus">Código de 6 dígitos</label><br>
+<input id="otpMeus" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" aria-describedby="otpMeusAjuda">
+<p id="otpMeusAjuda" class="small">Digite somente os seis números recebidos por e-mail.</p>
+<button id="validarOtpMeus" type="button">Validar código</button>
+<button id="reenviarOtpMeus" type="button">Reenviar link e código</button>
+<div id="otpMeusStatus" class="msg" role="status" aria-live="polite" aria-atomic="true">Aguardando código.</div>
+</div>
+</section>
+
+<section id="eventosBox" hidden>
+<p id="emailAutenticado" class="msg success"></p>
+<button id="sair" type="button">Sair / usar outro e-mail</button>
+
+<div class="msg">
+<p>Nesta página, o nome de cada evento funciona como um link.</p>
+<p>Eventos pendentes abrem a página de visualização e edição. Eventos liberados abrem a página pública do anúncio.</p>
+</div>
+<fieldset class="filtros-eventos">
+<label>
+<input type="radio" name="filtroEventos" id="filtroTotal" value="todos" aria-label="Total de eventos, 0">
+<span aria-hidden="true">Total de eventos, <span id="contadorTotal">0</span></span>
+</label>
+<label>
+<input type="radio" name="filtroEventos" id="filtroPendentes" value="pendentes" checked aria-label="Eventos pendentes, 0">
+<span aria-hidden="true">Eventos pendentes, <span id="contadorPendentes">0</span></span>
+</label>
+<label>
+<input type="radio" name="filtroEventos" id="filtroLiberados" value="liberados" aria-label="Eventos liberados, 0">
+<span aria-hidden="true">Eventos liberados, <span id="contadorLiberados">0</span></span>
+</label>
+</fieldset>
+<div id="status" class="msg" role="status" aria-live="polite" aria-atomic="true" hidden></div>
+<div id="lista-eventos"></div>
+</section>
+
+<script src="data/servicos.js"></script>
+<script src="data/regras-servicos.js"></script>
+<script src="data/config-registry.js"></script>
+<script>
+const API='https://audesc-events-api-testes.onrender.com';
+const SUPABASE_URL='https://vdtwfqnjfqswliefwccx.supabase.co';
+const SUPABASE_PUBLISHABLE_KEY='sb_publishable_tWszpsCEaIPcM3BDbqls1A_ULBnfV_H';
+const sb=supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
+let eventosCache=[];
+let filtroAtual='pendentes';
+
+function t(v){ return v || '—'; }
+
+function nomeServicoEvento(ev){
+ const nome = window.AUDESC_CONFIG?.servicos.getResumoEvento(ev)
+  || window.AUDESC_SERVICOS?.nomesSelecionados(ev?.servicos_solicitados?.length ? ev.servicos_solicitados : ev?.tipo_servico).join(' + ')
+  || ev?.tipo_servico || '—';
+ const regras = window.AUDESC_CONFIG?.servicos.getRegrasEvento(ev);
+ return regras?.somenteDivulgacao && ev?.status_pagamento === 'dispensado'
+  ? nome + ' (gratuita)'
+  : nome;
+}
+function exigePagamento(ev){
+ return ev && ev.status_pagamento !== 'pago' && ev.status_pagamento !== 'dispensado';
+}
+
+function setMsg(id,msg,cls){
+ const el=document.getElementById(id);
+ if(!el) return;
+ el.hidden=false;
+ el.textContent=msg;
+ el.className='msg'+(cls?' '+cls:'');
+}
+
+function obterEventosOcultos(){
+ try{ return JSON.parse(localStorage.getItem('audesc_eventos_ocultos')||'[]'); }
+ catch(e){ return []; }
+}
+
+function salvarEventosOcultos(lista){
+ localStorage.setItem('audesc_eventos_ocultos', JSON.stringify(lista));
+}
+
+
+async function excluirEventoDefinitivamente(eventoId){
+ const confirmar=confirm('Esta ação removerá permanentemente o evento pendente do sistema. Deseja continuar?');
+ if(!confirmar) return;
+
+ try{
+  const {data}=await sb.auth.getSession();
+  const session=data?.session;
+
+  if(!session || !session.access_token){
+   alert('Sessão inválida. Faça login novamente.');
+   return;
+  }
+
+  const r=await fetch(API+'/meus-eventos/'+encodeURIComponent(eventoId),{
+   method:'DELETE',
+   headers:{'Authorization':'Bearer '+session.access_token}
+  });
+
+  const resp=await r.json().catch(()=>({}));
+
+  if(!r.ok){
+   throw new Error(resp.error||resp.erro||'Falha ao excluir.');
+  }
+
+  alert('Evento excluído definitivamente.');
+  carregarEventos();
+
+ }catch(e){
+  alert('Erro ao excluir evento: '+(e.message||'erro desconhecido.'));
+ }
+}
+
+function ocultarEventoLocalmente(eventoId){
+ const confirmar=confirm('Deseja realmente remover este evento da página Meus Eventos neste navegador? Esta ação não excluirá o evento do sistema, do painel administrativo nem da página pública.');
+ if(!confirmar) return;
+
+ const ocultos=obterEventosOcultos();
+ if(!ocultos.includes(eventoId)){
+  ocultos.push(eventoId);
+  salvarEventosOcultos(ocultos);
+ }
+ carregarEventos();
+}
+
+let emailPendenteMeus='';
+
+function statusOtpMeus(m,c){setMsg('otpMeusStatus',m,c||'')}
+async function solicitarAcessoMeus(email){
+ const {error}=await sb.auth.signInWithOtp({
+  email,
+  options:{shouldCreateUser:true,emailRedirectTo:location.origin+location.pathname}
+ });
+ if(error)throw error;
+}
+async function enviarLink(){
+ const email=document.getElementById('email').value.trim().toLowerCase();
+ if(!email || !email.includes('@')){setMsg('loginStatus','Informe um e-mail válido.','error');return}
+ const btn=document.getElementById('enviarLink');btn.disabled=true;
+ setMsg('loginStatus','Enviando link e código de acesso.','');
+ try{
+  await solicitarAcessoMeus(email);
+  emailPendenteMeus=email;
+  document.getElementById('otpMeusPanel').hidden=false;
+  setMsg('loginStatus','Enviamos um e-mail com um link e um código de 6 dígitos. Use a opção que preferir. Caso não chegue em alguns minutos, verifique a caixa de Spam.','success');
+  statusOtpMeus('Digite o código recebido ou use o link do mesmo e-mail.','');
+  setTimeout(()=>document.getElementById('otpMeus').focus(),0);
+ }catch(e){
+  setMsg('loginStatus','Erro ao enviar acesso: '+(e.message||'falha desconhecida.'),'error');
+ }finally{btn.disabled=false}
+}
+
+
+document.getElementById('otpMeus').addEventListener('input',e=>{
+ e.target.value=String(e.target.value||'').replace(/\D/g,'').slice(0,6);
+});
+document.getElementById('validarOtpMeus').onclick=async()=>{
+ const btn=document.getElementById('validarOtpMeus');
+ const token=String(document.getElementById('otpMeus').value||'').replace(/\D/g,'');
+ if(!emailPendenteMeus){statusOtpMeus('Informe o e-mail novamente e solicite o acesso.','error');return}
+ if(token.length!==6){statusOtpMeus('Digite os seis números do código recebido.','error');document.getElementById('otpMeus').focus();return}
+ btn.disabled=true;statusOtpMeus('Validando código...','');
+ try{
+  const {data,error}=await sb.auth.verifyOtp({email:emailPendenteMeus,token,type:'email'});
+  if(error)throw error;
+  if(!data.session)throw new Error('O Supabase não retornou uma sessão válida.');
+  statusOtpMeus('Código confirmado. Acessando seus eventos.','success');
+  await carregarEventos();
+ }catch(e){statusOtpMeus('Erro: '+(e.message||'código inválido ou expirado.'),'error')}
+ finally{btn.disabled=false}
+};
+document.getElementById('reenviarOtpMeus').onclick=async()=>{
+ const btn=document.getElementById('reenviarOtpMeus');
+ if(!emailPendenteMeus){statusOtpMeus('Informe o e-mail novamente antes de reenviar.','error');return}
+ btn.disabled=true;statusOtpMeus('Solicitando novo link e código...','');
+ try{await solicitarAcessoMeus(emailPendenteMeus);statusOtpMeus('Novo e-mail enviado.','success')}
+ catch(e){statusOtpMeus('Erro: '+(e.message||'não foi possível reenviar.'),'error')}
+ finally{btn.disabled=false}
+};
+
+function mostrarLogin(){
+ document.getElementById('loginBox').hidden=false;
+ document.getElementById('eventosBox').hidden=true;
+}
+
+function mostrarEventos(session){
+ document.getElementById('loginBox').hidden=true;
+ document.getElementById('eventosBox').hidden=false;
+ document.getElementById('emailAutenticado').textContent='E-mail autenticado: '+session.user.email+'. Por questão de segurança, clique em Sair ou feche o navegador quando terminar.';
+}
+
+
+function configurarFiltrosEventos(){
+ const opcoes=[...document.querySelectorAll('input[name="filtroEventos"]')];
+ opcoes.forEach(opcao=>{
+  opcao.addEventListener('change',()=>{
+   if(!opcao.checked) return;
+   filtroAtual=opcao.value;
+   renderEventos(eventosCache);
+  });
+ });
+}
+function atualizarContadores(total, pendentes, liberados){
+ document.getElementById('contadorTotal').textContent=String(total);
+ document.getElementById('contadorPendentes').textContent=String(pendentes);
+ document.getElementById('contadorLiberados').textContent=String(liberados);
+
+ const totalInput=document.getElementById('filtroTotal');
+ const pendentesInput=document.getElementById('filtroPendentes');
+ const liberadosInput=document.getElementById('filtroLiberados');
+
+ if(totalInput) totalInput.setAttribute('aria-label','Total de eventos, '+total);
+ if(pendentesInput) pendentesInput.setAttribute('aria-label','Eventos pendentes, '+pendentes);
+ if(liberadosInput) liberadosInput.setAttribute('aria-label','Eventos liberados, '+liberados);
+}
+function eventosFiltrados(visiveis, pendentes, liberados){
+ if(filtroAtual==='todos') return visiveis;
+ if(filtroAtual==='liberados') return liberados;
+ return pendentes;
+}
+
+function renderEventos(eventos){
+ const ocultos=obterEventosOcultos();
+ const visiveis=eventos.filter(ev=>!ocultos.includes(ev.id));
+
+ const pendentes=visiveis.filter(ev=>ev.status_operacao!=='liberado');
+ const liberados=visiveis.filter(ev=>ev.status_operacao==='liberado');
+
+ function card(ev){
+  return `
+  <section class="card">
+   <h3><a href="${ev.status_operacao==='liberado' && ev.status_publicacao==='aprovado' ? 'evento.html?id='+encodeURIComponent(ev.id) : 'meu-evento.html?id='+encodeURIComponent(ev.id)}">${t(ev.titulo_publicado||ev.titulo_original)}</a></h3>
+   <p class="status">
+    Publicação: ${t(ev.status_publicacao)} |
+    Pagamento: ${t(ev.status_pagamento)} |
+    Operação: ${t(ev.status_operacao)}
+   </p>
+   <p><strong>Tipo:</strong> ${nomeServicoEvento(ev)}</p>
+   <p><strong>Data:</strong> ${t(ev.data_evento?new Date(ev.data_evento).toLocaleString('pt-BR'):'')}</p>
+   <p><strong>País:</strong> ${t(ev.pais)}</p>
+   <p><strong>Unidade administrativa:</strong> ${t(ev.uf)}</p>
+   ${ev.local_evento?`<p><strong>Local:</strong> ${t(ev.local_evento)}</p>`:''}
+   ${ev.sala_codigo?`<p><strong>Sala:</strong> ${t(ev.sala_codigo)}</p>`:''}
+   ${ev.senha_transmissor?`<p><strong>Senha do transmissor:</strong> ${t(ev.senha_transmissor)}</p>`:''}
+   ${exigePagamento(ev)
+     ? `<p><a href="pagamento.html?evento=${ev.id}"><button type="button">Pagar agora</button></a></p>`
+     : ''
+   }
+   ${ev.status_operacao !== 'liberado'
+     ? `<p><button type="button" onclick="excluirEventoDefinitivamente('${ev.id}')">Excluir definitivamente</button></p>`
+     : `<p><button type="button" onclick="ocultarEventoLocalmente('${ev.id}')">Ocultar desta página</button></p>`
+   }
+  </section>`;
+ }
+
+ atualizarContadores(visiveis.length, pendentes.length, liberados.length);
+ const lista=eventosFiltrados(visiveis, pendentes, liberados);
+ let titulo='Eventos pendentes';
+ let vazio='Nenhum evento pendente.';
+ if(filtroAtual==='todos'){ titulo='Total de eventos'; vazio='Nenhum evento encontrado.'; }
+ if(filtroAtual==='liberados'){ titulo='Eventos liberados'; vazio='Nenhum evento liberado.'; }
+ let conteudo='<h2>'+titulo+'</h2>';
+ conteudo+=lista.length?lista.map(card).join(''):'<p>'+vazio+'</p>';
+ document.getElementById('lista-eventos').innerHTML=conteudo;
+}
+
+async function carregarEventos(){
+ const {data}=await sb.auth.getSession();
+ const session=data?.session;
+
+ if(!session || !session.access_token){
+  mostrarLogin();
+  return;
+ }
+
+ mostrarEventos(session);
+ document.getElementById('status').textContent='Carregando eventos...';
+ document.getElementById('lista-eventos').innerHTML='';
+
+ try{
+  const r=await fetch(API+'/meus-eventos',{
+   headers:{'Authorization':'Bearer '+session.access_token}
+  });
+  const dataEventos=await r.json();
+
+  if(!r.ok) throw new Error(dataEventos.error||dataEventos.erro||'Erro ao carregar eventos.');
+
+  eventosCache=dataEventos.eventos||[];
+  const ocultos=obterEventosOcultos();
+  const totalVisiveis=eventosCache.filter(ev=>!ocultos.includes(ev.id)).length;
+
+  if(!dataEventos.eventos || !dataEventos.eventos.length){
+   document.getElementById('lista-eventos').innerHTML='<p>Nenhum evento encontrado para este e-mail.</p>';
+   return;
+  }
+
+  renderEventos(dataEventos.eventos);
+ }catch(e){
+  setMsg('status','Erro: '+(e.message||'não foi possível carregar eventos.'),'error');
+ }
+}
+
+document.getElementById('enviarLink').addEventListener('click', enviarLink);
+configurarFiltrosEventos();
+
+document.getElementById('sair').addEventListener('click', async()=>{
+ await sb.auth.signOut();
+ mostrarLogin();
+ emailPendenteMeus='';document.getElementById('otpMeusPanel').hidden=true;document.getElementById('otpMeus').value='';setMsg('loginStatus','Sessão encerrada. Informe o e-mail para receber novo link e código.','');
+});
+
+carregarEventos();
+</script>
+</body>
+</html>

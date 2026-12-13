@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head><meta name="robots" content="noindex,nofollow"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://audesc-events-api-testes.onrender.com https://vdtwfqnjfqswliefwccx.supabase.co https://nominatim.openstreetmap.org; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdn.paddle.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: data: https://vdtwfqnjfqswliefwccx.supabase.co https://audesc-events-api-testes.onrender.com; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TESTES — Audesc - Meu evento</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+body{font-family:Arial,sans-serif;max-width:900px;margin:0 auto;padding:20px;line-height:1.5;color:#111;background:#fff}
+input,textarea,select,button{font:inherit} input,textarea,select{width:100%;box-sizing:border-box;padding:10px;margin-top:5px;border:1px solid #999;border-radius:8px;background:#fff;color:#111} textarea{min-height:140px}
+button,.button-link{display:inline-block;margin:8px 8px 0 0;padding:10px 14px;border:1px solid #333;border-radius:8px;cursor:pointer;font-weight:700;background:#111;color:#fff;text-decoration:none}
+.card{border:1px solid #ccc;border-radius:8px;padding:16px;margin:16px 0;background:#fff}.msg{padding:12px;border:1px solid #ccc;border-radius:8px;background:#f6f6f6;margin:16px 0}.success{border-color:#237a3b;background:#e8f6ec}.error{border-color:#a40000;background:#fff0f0}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}.small{font-size:.95rem;color:#444}.preview{border-left:6px solid #555}.hidden{display:none}
+.campo-oculto{display:none!important}.sugestoes-local{border:1px solid #aaa;border-radius:8px;margin-top:6px;padding:6px;background:#fff}.sugestoes-local button{display:block;width:100%;text-align:left;margin:4px 0;background:#fff;color:#111;border:1px solid #bbb;font-weight:400}.sugestoes-local button:focus{outline:3px solid #111}.sugestoes-local[hidden]{display:none}
+</style>
+</head>
+<body><aside aria-label="Ambiente de testes" style="padding:12px;background:#fff3b0;color:#111;border:2px solid #333;font:1rem system-ui"><strong>AUDESC — AMBIENTE DE TESTES.</strong> Use somente dados fictícios e a senha exclusiva de testes. Pagamentos, e-mails e transmissão ao vivo ainda não estão habilitados.</aside>
+<p><a href="meus-eventos.html">← Voltar para Meus eventos</a></p>
+<h1>Meu evento</h1>
+<div id="status" class="msg" role="status" aria-live="polite">Carregando evento...</div>
+<div id="conteudo"></div>
+<script src="data/paises-unidades.js"></script>
+<script src="data/paises-disponiveis.js"></script>
+<script src="data/servicos.js"></script>
+<script src="data/categorias-eventos.js"></script>
+<script src="data/classificacoes-etarias.js"></script>
+<script src="data/modalidades-evento.js"></script>
+<script src="data/formulario-schema.js"></script>
+<script src="data/regras-servicos.js"></script>
+<script src="data/config-registry.js"></script>
+<script>
+const API='https://audesc-events-api-testes.onrender.com';
+const SUPABASE_URL='https://vdtwfqnjfqswliefwccx.supabase.co';
+const SUPABASE_PUBLISHABLE_KEY='sb_publishable_tWszpsCEaIPcM3BDbqls1A_ULBnfV_H';
+const sb=supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
+const locais=window.AUDESC_UNIDADES_ADMINISTRATIVAS||{};
+let eventoAtual=null;
+let FORMULARIO_CONFIG=null;
+let PAISES_CENTRAIS_MEU_EVENTO=[];
+let removerImagemEventoSolicitado=false;
+let modoEdicao=false;
+let formularioAlterado=false;
+const CAMPOS_CONFIGURAVEIS=window.AUDESC_CONFIG?.catalogo.getCodigosConfiguraveis()||['descricao_original','tipo_evento','divulgar_acesso_ouvintes','data_evento','duracao_horas','max_ouvintes','local_evento','latitude','longitude','site_oficial','link_ingressos','link_inscricao','link_programacao','link_acessibilidade'];
+const CAMPOS_EM_BOX=Object.fromEntries(CAMPOS_CONFIGURAVEIS.map(id=>[id,window.AUDESC_CONFIG?.catalogo.getBoxId(id)||id+'Box']));
+function t(v){return v||'—'}
+function dataHoraLocalEvento(v,tz){if(!v)return '';try{const p=new Intl.DateTimeFormat('sv-SE',{timeZone:tz||undefined,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).formatToParts(new Date(v));const o=Object.fromEntries(p.filter(x=>x.type!=='literal').map(x=>[x.type,x.value]));return `${o.year}-${o.month}-${o.day}T${o.hour}:${o.minute}`}catch{return String(v).slice(0,16)}}
+function esc(s){return String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[m]))}
+function attr(s){return esc(s).replace(/"/g,'&quot;')}
+function setMsg(m,c){const e=document.getElementById('status');e.textContent=m;e.className='msg'+(c?' '+c:'')}
+function idEvento(){const p=new URLSearchParams(location.search);return p.get('id')||p.get('evento')}
+function podeEditar(ev){return ev&&ev.status_pagamento!=='pago'&&ev.status_operacao!=='liberado'}
+function edicaoAtiva(){return podeEditar(eventoAtual)&&modoEdicao}
+function valorData(v,tz){return dataHoraLocalEvento(v,tz)}
+function fmt(v,tz){if(!v)return '';const d=new Date(v);if(Number.isNaN(d.getTime()))return '';try{return d.toLocaleString('pt-BR',{timeZone:tz||undefined})}catch{return d.toLocaleString('pt-BR')}}
+function rotulo(p){return locais[p]?.rotulo||'Unidade administrativa'}
+function paises(valor){
+ const lista=PAISES_CENTRAIS_MEU_EVENTO.length?PAISES_CENTRAIS_MEU_EVENTO.map(p=>p.nome):(window.AUDESC_CONFIG?.localizacao.getNomesPaises(false)||['Brasil']);
+ const unicos=[...new Set(lista.filter(Boolean))];
+ if(valor&&!unicos.includes(valor)&&valor!=='Outros'&&valor!=='Internacional')unicos.push(valor);
+ unicos.push('Outros');
+ return [...new Set(unicos)].map(p=>`<option value="${attr(p)}" ${p===valor?'selected':''}>${esc(p)}</option>`).join('');
+}
+function ufs(pais,valor){return window.AUDESC_CONFIG?.localizacao.getHtmlOpcoesUnidades(pais,valor,{incluirNacional:false})||'<option value="">Não se aplica</option>'}
+function origemTransmissaoOptions(valor){const lista=window.AUDESC_CONFIG?.localizacao.getNomesPaises(false)||['Brasil'];return '<option value="">Selecione</option>'+lista.map(p=>`<option value="${attr(p)}" ${p===valor?'selected':''}>${esc(p)}</option>`).join('')}
+function nomeServico(tipo){
+ if(tipo==='divulgacao_gratuita') return 'Somente divulgação no Audesc';
+ return window.AUDESC_CONFIG?.servicos.getNome(tipo) || tipo || '—';
+}
+function servicosEvento(ev){return window.AUDESC_CONFIG?.servicos.normalizarSelecao(ev?.servicos_solicitados?.length?ev.servicos_solicitados:ev?.tipo_servico)||[];}
+function nomeServicoEvento(ev){
+ const nomes=window.AUDESC_CONFIG?.servicos.getNomesSelecionados(servicosEvento(ev))||[]; const nome=nomes.join(' + ')||nomeServico(ev?.tipo_servico);
+ return servicoSomenteDivulgacao(ev?.tipo_servico) && ev?.status_pagamento==='dispensado'
+  ? nome+' (gratuita)'
+  : nome;
+}
+function servicoComTransmissao(servico){return !!(window.AUDESC_CONFIG?.servicos.usaTransmissaoSelecao(servico) ?? (servico==='audesc_transmissao'||servico==='audesc_com_audiodescritor'))}
+function servicoSomenteDivulgacao(servico){return !!(window.AUDESC_CONFIG?.servicos.temDivulgacao(servico) ?? (servico==='divulgacao_gratuita'))}
+function servicoSomenteProfissional(servico){return !!(window.AUDESC_CONFIG?.servicos.temProfissional(servico) ?? (servico==='somente_audiodescritor'||servico==='somente_consultor'))}
+function exigePagamento(ev){return ev&&ev.status_pagamento!=='pago'&&ev.status_pagamento!=='dispensado'}
+async function sessao(){const {data}=await sb.auth.getSession();const s=data?.session;if(!s?.access_token)throw new Error('Sessão inválida. Acesse novamente por Meus eventos.');return s}
+async function carregarConfiguracaoFormulario(){try{const r=await fetch(API+'/formulario-config');const j=await r.json();if(r.ok&&j.config)FORMULARIO_CONFIG=j.config;}catch(e){console.warn('Não foi possível carregar configuração do formulário.',e)}}
+async function carregarPaisesCentraisMeuEvento(){try{const r=await fetch(API+'/paises-disponiveis');const j=await r.json().catch(()=>({}));if(r.ok&&Array.isArray(j.paises))PAISES_CENTRAIS_MEU_EVENTO=j.paises.filter(p=>p.habilitado!==false)}catch(e){console.warn('Não foi possível carregar países disponíveis.',e)}}
+async function carregar(){try{await Promise.all([carregarConfiguracaoFormulario(),carregarPaisesCentraisMeuEvento()]);const id=idEvento();if(!id){setMsg('Evento não informado.','error');return}const s=await sessao();const r=await fetch(API+'/meus-eventos/'+encodeURIComponent(id),{headers:{Authorization:'Bearer '+s.access_token}});const j=await r.json();if(!r.ok)throw new Error(j.error||'Erro ao carregar evento.');eventoAtual=j.evento;render();setMsg('Evento carregado.','success')}catch(e){setMsg('Erro: '+(e.message||'não foi possível carregar.'),'error')}}
+function textoSelecionado(select){if(!select||select.disabled)return '';const opt=select.options[select.selectedIndex];return opt?opt.textContent.replace(/\s*\([^)]*\)\s*$/,'').trim():''}
+function codigoPaisISO(pais){return window.AUDESC_CONFIG?.localizacao.getCodigoPais(pais)||''}
+function codigoUnidadeLocal(pais,uf,ufTexto){return window.AUDESC_CONFIG?.localizacao.getCodigoUnidade(pais,uf,ufTexto)||uf||''}
+function contextoBuscaEndereco(){const pais=document.getElementById('pais')?.value||eventoAtual?.pais||'';const origem=document.getElementById('origem_transmissao')?.value||eventoAtual?.origem_transmissao||'';const paisReferencia=pais;const uf=document.getElementById('uf')?.disabled?'':(document.getElementById('uf')?.value||eventoAtual?.uf||'');const ufTexto=textoSelecionado(document.getElementById('uf'));const paisCodigo=codigoPaisISO(paisReferencia);const unidadeCodigo=codigoUnidadeLocal(paisReferencia,uf,ufTexto);const partes=[];if(uf&&uf!=='Nacional')partes.push(ufTexto||uf);if(paisReferencia&&paisReferencia!=='Outros'&&paisReferencia!=='Internacional')partes.push(paisReferencia);return{pais:paisReferencia||pais,uf,ufTexto,paisCodigo,unidadeCodigo,codigoPais:paisCodigo.toLowerCase(),complemento:partes.join(', ')}}
+function regraFormularioAtual(){if(!FORMULARIO_CONFIG)return null;const ctx=contextoBuscaEndereco();const pais=ctx.paisCodigo||eventoAtual?.pais_codigo||'';const unidade=String(ctx.unidadeCodigo||eventoAtual?.unidade_codigo||'').toUpperCase();return (FORMULARIO_CONFIG.regras||[]).find(r=>r.pais_codigo===pais&&String(r.unidade_codigo||'').toUpperCase()===unidade)||null}
+function camposConfigFormulario(){const base=FORMULARIO_CONFIG?.padrao?.campos||{};const regra=regraFormularioAtual()?.campos||{};return Object.assign({},base,regra)}
+function regrasServicoFormulario(){const base=FORMULARIO_CONFIG?.padrao?.regrasPorServico||{};const regra=regraFormularioAtual()?.regrasPorServico||{};return Object.assign({},base,regra)}
+function regraCampoServicoAtual(id){const servicos=servicosSelecionadosEdicao().length?servicosSelecionadosEdicao():servicosEvento(eventoAtual);return window.AUDESC_CONFIG?.servicos.resolverRegraCampoConfiguravel(regrasServicoFormulario(),servicos,id)||null}
+function aplicarRegraServicoAoCampo(id){const regra=regraCampoServicoAtual(id); if(!regra)return; const el=document.getElementById(id); const box=boxDoCampo(id); if(regra.comportamento==='fixo'){if(el)el.value=String(regra.valor??''); if(box)box.classList.add('campo-oculto'); if(el)el.disabled=true;} if(regra.comportamento==='oculto_sem_valor'){if(el)el.value=''; if(box)box.classList.add('campo-oculto'); if(el)el.disabled=true;}}
+function limitesConfigFormulario(){const base=FORMULARIO_CONFIG?.padrao?.limites||{titulo_original:{limitarMinimo:true,minimo:10,limitarMaximo:true,maximo:150},descricao_original:{limitarMinimo:true,minimo:100,limitarMaximo:true,maximo:1500}};const regra=regraFormularioAtual()?.limites||{};return Object.assign({},base,regra)}
+function servicosPermitidosFormulario(){const regra=regraFormularioAtual();const padrao=FORMULARIO_CONFIG?.padrao?.servicosDisponiveis;return regra?.servicosDisponiveis||padrao||null}
+function servicosOptions(selected){const permitidos=servicosPermitidosFormulario();if(window.AUDESC_CONFIG?.servicos.getLista()){let lista=window.AUDESC_CONFIG.servicos.getLista().filter(s=>s.ativo!==false&&s.apareceCadastro!==false);if(Array.isArray(permitidos))lista=lista.filter(s=>permitidos.includes(s.codigo));if(selected&&!lista.some(s=>s.codigo===selected)){const atual=window.AUDESC_CONFIG.servicos.getLista().find(s=>s.codigo===selected);if(atual)lista.unshift(Object.assign({},atual,{nome:atual.nome+' (serviço já solicitado)'}));}
+return lista.map(s=>`<option value="${attr(s.codigo)}" ${s.codigo===selected?'selected':''}>${esc(s.nome)}</option>`).join('');}
+return `<option value="audesc_transmissao" ${selected==='audesc_transmissao'?'selected':''}>Transmissão Audesc (transmissor e receptores)</option><option value="divulgacao_gratuita" ${selected==='divulgacao_gratuita'?'selected':''}>Somente divulgação no Audesc</option><option value="audesc_com_audiodescritor" ${selected==='audesc_com_audiodescritor'?'selected':''}>Serviço completo - Audesc + audiodescritor</option><option value="somente_audiodescritor" ${selected==='somente_audiodescritor'?'selected':''}>Audiodescritor</option><option value="somente_consultor" ${selected==='somente_consultor'?'selected':''}>Consultor</option>`;}
+function servicosCheckboxes(ev){const selecionados=new Set(servicosEvento(ev));const permitidos=servicosPermitidosFormulario();return (window.AUDESC_CONFIG?.servicos.getLista()||[]).filter(s=>s.ativo!==false&&s.apareceCadastro!==false&&s.codigo!=='audesc_com_audiodescritor'&&(!Array.isArray(permitidos)||permitidos.includes(s.codigo))).map(s=>`<label><input type="checkbox" name="servicos_solicitados" value="${s.codigo}" ${selecionados.has(s.codigo)?'checked':''} onchange="ajustarExclusividadeServicosEdicao(this); atualizarCamposServico(); marcarAlteracao();"> ${esc(s.nome)}</label>`).join('');}
+function servicosSelecionadosEdicao(){return [...document.querySelectorAll('input[name="servicos_solicitados"]:checked')].map(e=>e.value);}
+function ajustarExclusividadeServicosEdicao(el){if(!el.checked)return;document.querySelectorAll('input[name="servicos_solicitados"]:checked').forEach(outro=>{if(outro!==el&&window.AUDESC_CONFIG?.servicos.saoIncompativeis(el.value,outro.value))outro.checked=false;});}
+function preview(ev){const servico=ev.tipo_servico||'';let dadosTransmissao='';if(servicoComTransmissao(servico)){dadosTransmissao=`<p><strong>Duração:</strong> ${t(ev.duracao_horas)} hora(s)</p><p><strong>Máximo de ouvintes:</strong> ${t(ev.max_ouvintes)}</p>`;}else if(servicoSomenteProfissional(servico)){dadosTransmissao=`<p><strong>Duração:</strong> ${t(ev.duracao_horas)} hora(s)</p>`;}return `<section class="card preview" aria-labelledby="previewTitulo"><h2 id="previewTitulo">${esc(ev.titulo_publicado||ev.titulo_original||'Sem título')}</h2><p><strong>Status:</strong> publicação ${t(ev.status_publicacao)}, pagamento ${t(ev.status_pagamento)}, operação ${t(ev.status_operacao)}</p><p><strong>Serviço:</strong> ${nomeServicoEvento(ev)}</p>${ev.categoria_evento?`<p><strong>Categoria:</strong> ${esc(window.AUDESC_CATEGORIAS_EVENTO?.nome(ev.categoria_evento)||ev.categoria_evento)}</p>`:''}${ev.classificacao_etaria?`<p><strong>Classificação etária:</strong> ${esc(window.AUDESC_CLASSIFICACOES_ETARIAS?.nome(ev.classificacao_etaria)||ev.classificacao_etaria)}</p>`:''}<p><strong>Data:</strong> ${t(fmt(ev.data_evento,ev.timezone))}</p><p><strong>Local:</strong> ${esc(ev.local_evento||'')} ${ev.uf?'— '+esc(ev.uf):''} ${ev.pais?'— '+esc(ev.pais):''}</p>${dadosTransmissao}${ev.imagem_evento_url?`<div><img src="${attr(ev.imagem_evento_url)}" alt="${attr(ev.imagem_evento_alt||'')}" style="max-width:100%;max-height:420px;object-fit:contain;border:1px solid #ccc;border-radius:10px">${ev.imagem_evento_alt?`<p><strong>Descrição da imagem:</strong> ${esc(ev.imagem_evento_alt)}</p>`:''}</div>`:''}<h3>Descrição</h3><p>${esc(ev.descricao_publicada||ev.descricao_original||'Descrição não informada.')}</p>${ev.site_oficial?`<p><a href="${attr(ev.site_oficial)}">Site oficial</a></p>`:''}${ev.link_ingressos?`<p><a href="${attr(ev.link_ingressos)}">Ingressos</a></p>`:''}${ev.link_inscricao?`<p><a href="${attr(ev.link_inscricao)}">Inscrição</a></p>`:''}${ev.link_programacao?`<p><a href="${attr(ev.link_programacao)}">Programação</a></p>`:''}${ev.link_acessibilidade?`<p><a href="${attr(ev.link_acessibilidade)}">Informações de acessibilidade</a></p>`:''}</section>`}
+function render(){
+ const ev=eventoAtual;
+ const editavel=podeEditar(ev);
+ const publico='evento.html?id='+encodeURIComponent(ev.id);
+ if(!editavel&&ev.status_publicacao==='aprovado'){
+  document.getElementById('conteudo').innerHTML=`<section class="card"><h2>${esc(ev.titulo_publicado||ev.titulo_original)}</h2><p>Este evento já foi pago ou liberado. A edição pelo organizador está bloqueada.</p><p><a class="button-link" href="${publico}">Abrir anúncio público do evento</a></p></section>${preview(ev)}`;
+  return;
+ }
+ if(!modoEdicao){
+  document.getElementById('conteudo').innerHTML=`${preview(ev)}<section class="card" aria-labelledby="acoesEventoTitulo"><h2 id="acoesEventoTitulo">Ações</h2>${editavel?'<button id="botaoEditar" type="button" onclick="iniciarEdicao()" aria-controls="conteudo">Editar</button>':'<p class="msg">Este evento não pode mais ser editado por esta página.</p>'}${exigePagamento(ev)?`<a class="button-link" href="pagamento.html?evento=${encodeURIComponent(ev.id)}">Pagar agora</a>`:''}</section>`;
+  return;
+ }
+ const titulo=ev.titulo_original||ev.titulo_publicado||'';
+ const desc=ev.descricao_original||ev.descricao_publicada||'';
+ document.getElementById('conteudo').innerHTML=`${preview(ev)}<section class="card" aria-labelledby="editarEventoTitulo"><h2 id="editarEventoTitulo">Editar dados do evento</h2><label for="titulo_original">Nome do evento</label><input id="titulo_original" value="${attr(titulo)}" aria-describedby="titulo_original_contador"><div id="titulo_original_contador" class="small" role="status" aria-live="polite"></div><div id="descricaoBox"><label for="descricao_original">Descrição do evento</label><textarea id="descricao_original" aria-describedby="descricao_original_contador">${esc(desc)}</textarea><div id="descricao_original_contador" class="small" role="status" aria-live="polite"></div></div><div id="imagemEventoBox"><fieldset><legend>Imagem do evento</legend>${ev.imagem_evento_url?`<p>Imagem atual:</p><img src="${attr(ev.imagem_evento_url)}" alt="${attr(ev.imagem_evento_alt||'')}" style="max-width:100%;max-height:280px;object-fit:contain;border:1px solid #ccc;border-radius:8px">`:''}<label for="imagem_evento_arquivo">Substituir ou adicionar imagem</label><input id="imagem_evento_arquivo" type="file" accept="image/jpeg,image/png,image/webp"><label for="imagem_evento_alt">Texto alternativo</label><input id="imagem_evento_alt" maxlength="300" value="${attr(ev.imagem_evento_alt||'')}"><p class="small">Se precisar de uma descrição longa, use a descrição do evento.</p>${ev.imagem_evento_url?'<button id="removerImagemEvento" type="button" class="secondary">Remover imagem atual</button>':''}</fieldset></div><div id="categoriaEventoBox"><label for="categoria_evento">Categoria do evento</label><select id="categoria_evento"><option value="">Selecione uma categoria</option>${(window.AUDESC_CATEGORIAS_EVENTO?.lista||[]).map(c=>`<option value="${c.codigo}" ${c.codigo===(ev.categoria_evento||'')?'selected':''}>${esc(c.nome)}</option>`).join('')}</select></div><div id="classificacaoEtariaBox"><label for="classificacao_etaria">Classificação etária</label><select id="classificacao_etaria"><option value="">Selecione uma classificação etária</option>${(window.AUDESC_CLASSIFICACOES_ETARIAS?.lista||[]).map(c=>`<option value="${c.codigo}" ${String(c.codigo)===String(ev.classificacao_etaria||'')?'selected':''}>${esc(c.nome)}</option>`).join('')}</select></div><div id="modalidadeEventoBox"><label for="modalidade_evento">Modalidade do evento</label><select id="modalidade_evento" onchange="atualizarAbrangenciaMeuEvento(); marcarAlteracao();"><option value="presencial" ${(!ev.modalidade_evento||ev.modalidade_evento==='presencial')?'selected':''}>Presencial</option><option value="distancia" ${ev.modalidade_evento==='distancia'?'selected':''}>Transmissão a distância</option><option value="hibrido" ${ev.modalidade_evento==='hibrido'?'selected':''}>Presencial e transmissão a distância</option></select></div><div id="abrangenciaDivulgacaoBox"><label for="abrangencia_divulgacao">Abrangência da divulgação</label><select id="abrangencia_divulgacao" onchange="atualizarAbrangenciaMeuEvento(); marcarAlteracao();"><option value="">Selecione</option><option value="nacional" ${ev.abrangencia_divulgacao==='nacional'?'selected':''}>Nacional</option><option value="internacional" ${ev.abrangencia_divulgacao==='internacional'?'selected':''}>Internacional</option></select></div><div id="paisesDivulgacaoBox"><fieldset><legend>Países de divulgação internacional</legend>${(window.AUDESC_MODALIDADES_EVENTO?.paisesDivulgacao()||[]).map(p=>`<label><input type="checkbox" name="paises_divulgacao" value="${attr(p)}" ${(ev.paises_divulgacao||[]).includes(p)?'checked':''} onchange="marcarAlteracao()"> ${esc(p)}</label>`).join('')}</fieldset></div><div class="grid"><fieldset><legend>Serviços de interesse</legend><div id="servicosEdicao">${servicosCheckboxes(ev)}</div></fieldset><div id="tipoEventoBox"><label for="tipo_evento">Visibilidade</label><select id="tipo_evento"><option value="publico" ${ev.tipo_evento==='publico'?'selected':''}>Pública, com divulgação no Audesc</option><option value="privado" ${ev.tipo_evento==='privado'?'selected':''}>Restrita, sem divulgação pública</option></select></div><div id="acessoOuvintesBox"><label for="divulgar_acesso_ouvintes">Permitir acesso de ouvintes pela página pública?</label><select id="divulgar_acesso_ouvintes"><option value="false" ${!ev.divulgar_acesso_ouvintes?'selected':''}>Não</option><option value="true" ${ev.divulgar_acesso_ouvintes?'selected':''}>Sim</option></select></div></div><div class="grid"><div id="dataEventoBox"><label for="data_evento">Data e horário</label><input id="data_evento" type="datetime-local" value="${valorData(ev.data_evento,ev.timezone)}"></div></div><div id="camposTransmissao" class="grid"><div id="duracaoBox"><label for="duracao_horas">Duração do serviço</label><select id="duracao_horas">${[1,2,3,4,5,6,7,8].map(n=>`<option value="${n}" ${String(ev.duracao_horas)==String(n)?'selected':''}>${n}</option>`).join('')}</select></div><div id="ouvintesBox"><label for="max_ouvintes">Número máximo de ouvintes</label><select id="max_ouvintes">${[10,20,30,40,50,60,70,80,90,100,120,150,200,250,300,400,500].map(n=>`<option value="${n}" ${String(ev.max_ouvintes)==String(n)?'selected':''}>${n}</option>`).join('')}</select></div></div><div class="grid"><div><label for="pais">País</label><select id="pais" onchange="atualizarLocal(); marcarAlteracao();">${paises(ev.pais||'Brasil')}</select></div><div id="ufBox"><label id="ufLabel" for="uf">${rotulo(ev.pais||'Brasil')}</label><select id="uf" onchange="aplicarConfiguracaoMeuEvento();atualizarAbrangenciaMeuEvento(); marcarAlteracao();">${ufs(ev.pais||'Brasil',ev.uf||'')}</select></div><div id="origemTransmissaoBox" class="${ev.pais==='Internacional'?'':'hidden'}"><label for="origem_transmissao">Origem da transmissão</label><select id="origem_transmissao" onchange="aplicarConfiguracaoMeuEvento(); marcarAlteracao();">${origemTransmissaoOptions(ev.origem_transmissao||'')}</select></div></div><div class="grid"><div id="localEventoBox"><label for="local_evento">Nome ou endereço do local do evento</label><input id="local_evento" value="${attr(ev.local_evento||'')}" autocomplete="off" aria-describedby="ajudaLocalEvento" aria-controls="sugestoesLocalEvento"><p id="ajudaLocalEvento" class="small">Digite ao menos três caracteres para receber sugestões de locais.</p><div id="sugestoesLocalEvento" class="sugestoes-local" role="listbox" aria-label="Sugestões de locais" hidden></div></div><div id="latitudeBox"><label for="latitude">Latitude</label><input id="latitude" value="${attr(ev.latitude||'')}"></div><div id="longitudeBox"><label for="longitude">Longitude</label><input id="longitude" value="${attr(ev.longitude||'')}"></div></div><div id="localizacaoArea"><p class="small">A busca de coordenadas será limitada ao país e à unidade administrativa selecionados.</p><p><button type="button" onclick="buscarCoordenadasEvento()">Buscar coordenadas pelo endereço</button></p><div id="localizacaoStatus" class="msg" role="status" aria-live="polite"></div></div><div class="grid"><div id="siteBox"><label for="site_oficial">Site oficial</label><input id="site_oficial" value="${attr(ev.site_oficial||'')}"></div><div id="ingressosBox"><label for="link_ingressos">Link de ingressos</label><input id="link_ingressos" value="${attr(ev.link_ingressos||'')}"></div><div id="inscricaoBox"><label for="link_inscricao">Link de inscrição</label><input id="link_inscricao" value="${attr(ev.link_inscricao||'')}"></div><div id="programacaoBox"><label for="link_programacao">Link da programação</label><input id="link_programacao" value="${attr(ev.link_programacao||'')}"></div><div id="acessibilidadeBox"><label for="link_acessibilidade">Link de acessibilidade</label><input id="link_acessibilidade" value="${attr(ev.link_acessibilidade||'')}"></div></div><p><button id="salvarEdicao" type="button" onclick="salvar()" disabled>Salvar</button><button type="button" onclick="cancelarEdicao()">Cancelar</button></p></section>`;
+ atualizarLocal();
+ aplicarConfiguracaoMeuEvento();
+ atualizarAbrangenciaMeuEvento();
+ ajustarAcessoOuvintesMeuEvento();
+ instalarDeteccaoAlteracoes();
+ const te=document.getElementById('tipo_evento');
+ if(te)te.addEventListener('change',()=>{ajustarAcessoOuvintesMeuEvento();marcarAlteracao();});
+ instalarBuscaAssistidaLocal();
+}
+function iniciarEdicao(){if(!podeEditar(eventoAtual))return;modoEdicao=true;formularioAlterado=false;render();setMsg('Modo de edição aberto. Faça as alterações e pressione Salvar.','');const primeiro=document.getElementById('titulo_original');if(primeiro)primeiro.focus();}
+function cancelarEdicao(){modoEdicao=false;formularioAlterado=false;render();setMsg('Edição cancelada. Nenhuma alteração foi salva.','');}
+function marcarAlteracao(){if(!modoEdicao)return;formularioAlterado=true;const b=document.getElementById('salvarEdicao');if(b){b.disabled=false;b.textContent='Salvar';}}
+function instalarDeteccaoAlteracoes(){document.querySelectorAll('#conteudo input, #conteudo textarea, #conteudo select').forEach(el=>{el.addEventListener('input',marcarAlteracao);el.addEventListener('change',marcarAlteracao);});}
+function atualizarLocal(){const p=document.getElementById('pais').value,u=document.getElementById('uf'),ufBox=document.getElementById('ufBox'),origemBox=document.getElementById('origemTransmissaoBox'),origem=document.getElementById('origem_transmissao');const unidadeAnterior=u?.value||((p===eventoAtual?.pais)?(eventoAtual?.uf||''):'');document.getElementById('ufLabel').textContent=rotulo(p);if(p==='Internacional'){if(ufBox)ufBox.classList.add('hidden');if(u){u.innerHTML='<option value="">Não se aplica</option>';u.value='';u.disabled=true;}if(origemBox)origemBox.classList.remove('hidden');if(origem){origem.innerHTML=origemTransmissaoOptions(origem.value||eventoAtual?.origem_transmissao||'');origem.disabled=!edicaoAtiva();origem.required=edicaoAtiva();}}else{if(origemBox)origemBox.classList.add('hidden');if(origem){origem.value='';origem.disabled=true;origem.required=false;}if(ufBox)ufBox.classList.remove('hidden');if(u){u.innerHTML=ufs(p,unidadeAnterior);if(unidadeAnterior&&[...u.options].some(o=>o.value===unidadeAnterior))u.value=unidadeAnterior;u.disabled=p==='Outros'||!edicaoAtiva();}}aplicarConfiguracaoMeuEvento();}
+function aplicarLimiteCampo(id,cfg){const el=document.getElementById(id);if(!el)return;const contador=document.getElementById(id+'_contador');const minimo=Number(cfg?.minimo||0),maximo=Number(cfg?.maximo||0);if(cfg?.limitarMaximo!==false&&maximo>0)el.setAttribute('maxlength',String(maximo));else el.removeAttribute('maxlength');if(cfg?.limitarMinimo!==false&&minimo>0)el.setAttribute('minlength',String(minimo));else el.removeAttribute('minlength');function atualizar(){const n=el.value.length;let msg=(cfg?.limitarMaximo!==false&&maximo>0)?`${n} de ${maximo} caracteres utilizados.`:`${n} caracteres utilizados.`;if(cfg?.limitarMinimo!==false&&minimo>0&&n>0&&n<minimo)msg+=` Mínimo exigido: ${minimo}.`;if(contador)contador.textContent=msg;}el.oninput=atualizar;atualizar();}
+function aplicarLimitesTexto(){const l=limitesConfigFormulario();aplicarLimiteCampo('titulo_original',l.titulo_original||{});aplicarLimiteCampo('descricao_original',l.descricao_original||{});}
+function boxDoCampo(id){return document.getElementById(CAMPOS_EM_BOX[id]||id+'Box')||document.getElementById(id)?.closest('div')}
+function regraEstruturalCampo(id,servicos){
+ const lista=window.AUDESC_CONFIG?.servicos.normalizarSelecao(servicos)||[];
+ const divulgacao=lista.includes('divulgacao_gratuita');
+ const perfil=window.AUDESC_CONFIG?.servicos.getRegras(lista)||{};
+ const transmissao=!!perfil.usaTransmissao;
+ const profissional=!!perfil.temProfissional;
+ if(divulgacao&&['tipo_evento','divulgar_acesso_ouvintes'].includes(id))return{visivel:false,valor:id==='tipo_evento'?'publico':'false'};
+ if(!transmissao&&id==='max_ouvintes')return{visivel:false,valor:''};
+ if(!transmissao&&!profissional&&id==='duracao_horas')return{visivel:false,valor:''};
+ return null;
+}
+function setCampoVisivel(id,visivel,obrigatorio){
+ const servico=servicosSelecionadosEdicao().length?servicosSelecionadosEdicao():servicosEvento(eventoAtual);
+ const estrutural=regraEstruturalCampo(id,servico);
+ const regra=regraCampoServicoAtual(id);
+ if(estrutural){visivel=false;}
+ if(regra&&(regra.comportamento==='fixo'||regra.comportamento==='oculto_sem_valor'))visivel=false;
+ const el=document.getElementById(id);const box=boxDoCampo(id);
+ if(box)box.classList.toggle('campo-oculto',!visivel);
+ if(el){
+  if(estrutural)el.value=String(estrutural.valor??'');
+  if(regra?.comportamento==='fixo')el.value=String(regra.valor??'');
+  if(regra?.comportamento==='oculto_sem_valor')el.value='';
+  el.required=!!(visivel&&obrigatorio);
+  el.disabled=!edicaoAtiva()||!visivel;
+ }
+}
+function aplicarCamposFormulario(){
+ const cfg=camposConfigFormulario();
+ CAMPOS_CONFIGURAVEIS.forEach(id=>{
+  const campoCfg=cfg[id]||{};
+  setCampoVisivel(id,campoCfg.visivel!==false,!!campoCfg.obrigatorio);
+ });
+ const localVisivel=cfg.local_evento?.visivel!==false&&!boxDoCampo('local_evento')?.classList.contains('campo-oculto');
+ if(document.getElementById('localizacaoArea'))document.getElementById('localizacaoArea').classList.toggle('campo-oculto',!localVisivel);
+ const descricaoBox=document.getElementById('descricaoBox');
+ const categoriaCfg=cfg.categoria_evento||{visivel:true,obrigatorio:true};const categoriaBox=document.getElementById('categoriaEventoBox');categoriaBox?.classList.toggle('campo-oculto',categoriaCfg.visivel===false);const categoriaSelect=document.getElementById('categoria_evento');if(categoriaSelect){categoriaSelect.disabled=!edicaoAtiva()||categoriaCfg.visivel===false;categoriaSelect.required=categoriaCfg.visivel!==false&&!!categoriaCfg.obrigatorio;}const classificacaoCfg=cfg.classificacao_etaria||{visivel:true,obrigatorio:false};const classificacaoBox=document.getElementById('classificacaoEtariaBox');classificacaoBox?.classList.toggle('campo-oculto',classificacaoCfg.visivel===false);const classificacaoSelect=document.getElementById('classificacao_etaria');if(classificacaoSelect){classificacaoSelect.disabled=!edicaoAtiva()||classificacaoCfg.visivel===false;classificacaoSelect.required=classificacaoCfg.visivel!==false&&!!classificacaoCfg.obrigatorio;}
+ if(cfg.descricao_original){descricaoBox?.classList.toggle('campo-oculto',cfg.descricao_original.visivel===false);const desc=document.getElementById('descricao_original');if(desc){desc.required=!!cfg.descricao_original.obrigatorio;desc.disabled=!edicaoAtiva()||cfg.descricao_original.visivel===false;}}
+}
+function atualizarOpcoesServico(){const sel=document.getElementById('tipo_servico');if(!sel)return;const anterior=sel.value||eventoAtual?.tipo_servico||'audesc_transmissao';sel.innerHTML=servicosOptions(anterior);if([...sel.options].some(o=>o.value===anterior))sel.value=anterior;else if(sel.options[0])sel.value=sel.options[0].value;}
+function atualizarCamposServico(){
+ const servico=servicosSelecionadosEdicao().length?servicosSelecionadosEdicao():servicosEvento(eventoAtual);
+ const campos=document.getElementById('camposTransmissao');
+ if(campos){campos.classList.remove('hidden');campos.setAttribute('aria-hidden','false');}
+ aplicarCamposFormulario();
+ ['tipo_evento','divulgar_acesso_ouvintes','duracao_horas','max_ouvintes'].forEach(aplicarRegraServicoAoCampo);
+ ajustarAcessoOuvintesMeuEvento();
+}
+function aplicarConfiguracaoMeuEvento(){atualizarOpcoesServico();atualizarCamposServico();aplicarCamposFormulario();aplicarLimitesTexto();}
+function validarLimitesAntesDeSalvar(){const l=limitesConfigFormulario();const campos=camposConfigFormulario();const regras=[['titulo_original','o nome do evento',true],['descricao_original','a descrição do evento',!!campos.descricao_original?.obrigatorio]];for(const [id,nome,obrigatorio] of regras){const el=document.getElementById(id);if(!el||el.disabled)continue;const cfg=l[id]||{};const valor=el.value.trim();const minimo=Number(cfg.minimo||0),maximo=Number(cfg.maximo||0);if(obrigatorio&&!valor){el.focus();throw new Error(`Informe ${nome}.`)}if((valor||obrigatorio)&&cfg.limitarMinimo!==false&&minimo>0&&valor.length<minimo){el.focus();throw new Error(`${nome} deve ter pelo menos ${minimo} caracteres.`)}if(cfg.limitarMaximo!==false&&maximo>0&&valor.length>maximo){el.focus();throw new Error(`${nome} não pode ultrapassar ${maximo} caracteres.`)}}}
+function normalizarTextoLocal(v){return String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim()}
+function resultadoDentroDoContexto(info,ctx){const a=info.address||{};if(ctx.codigoPais&&String(a.country_code||'').toLowerCase()!==ctx.codigoPais)return false;if(ctx.pais==='Brasil'&&ctx.uf&&ctx.uf!=='Nacional'){const cod=(a.state_code||(a['ISO3166-2-lvl4']||'').split('-').pop()||'').toUpperCase();if(cod&&cod!==ctx.uf)return false;const estado=normalizarTextoLocal(a.state||a.region||'');const esperado=normalizarTextoLocal(ctx.ufTexto);if(!cod&&esperado&&estado&&estado!==esperado)return false;}return true}
+function variantesConsultaLocal(q,ctx){const v=[];const add=x=>{x=String(x||'').trim();if(x&&!v.some(y=>normalizarTextoLocal(y)===normalizarTextoLocal(x)))v.push(x)};if(ctx.complemento)add(q+', '+ctx.complemento);if(ctx.pais&&ctx.pais!=='Outros'&&ctx.pais!=='Internacional')add(q+', '+ctx.pais);add(q);const nq=normalizarTextoLocal(q);if(nq.includes('mpf')){const exp=q.replace(/\bmpf\b/ig,'Ministério Público Federal');if(ctx.complemento)add(exp+', '+ctx.complemento);add(exp);if(ctx.complemento){add('Memorial do Ministério Público Federal, '+ctx.complemento);add('Procuradoria-Geral da República, '+ctx.complemento);}}if(nq.includes('dorina')||nq.includes('biblioteca braille')){if(ctx.complemento)add('Biblioteca Braille Dorina Nowill, Taguatinga, '+ctx.complemento);add('Biblioteca Braille Dorina Nowill, Taguatinga')}return v.slice(0,8)}
+
+let MeuEventoSelecionado=null;
+function normalizarLocalComparacao(v){return String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();}
+function textoCompletoLocal(item){return String(item.texto_completo||[item.nome,item.endereco&&item.endereco!==item.nome?item.endereco:''].filter(Boolean).join(' — ')).trim();}
+function regiaoLocalDiverge(item,ctx){
+ const comparacao=window.AUDESC_CONFIG?.localizacao.regioesEquivalentes?.(ctx,item);
+ if(comparacao)return {pais:!comparacao.pais,unidade:!comparacao.unidade};
+ const normalizar=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().trim();
+ const paisIgual=normalizar(ctx.paisCodigo)===normalizar(item.pais_codigo)||normalizar(ctx.pais)===normalizar(item.pais_nome);
+ const unidadeIgual=normalizar(ctx.unidadeCodigo)===normalizar(item.unidade_codigo)||normalizar(ctx.ufTexto||ctx.uf)===normalizar(item.unidade_nome);
+ return {pais:!paisIgual,unidade:!unidadeIgual};
+}
+async function confirmarAtualizacaoRegiaoMeuEvento(item,ctx){
+ const d=regiaoLocalDiverge(item,ctx);if(!d.pais&&!d.unidade)return false;
+ const atual=[ctx.pais||'',ctx.ufTexto||ctx.uf||''].filter(Boolean).join(' / ');
+ const novo=[item.pais_nome||item.pais_codigo||'',item.unidade_nome||item.unidade_codigo||''].filter(Boolean).join(' / ');
+ return window.confirm(`O local selecionado pertence a outra região.\n\nRegião atualmente selecionada: ${atual||'não informada'}.\nRegião do local: ${novo||'não informada'}.\n\nDeseja atualizar o país e a unidade administrativa para o local escolhido?`);
+}
+function aplicarRegiaoMeuEvento(item){
+ const paisSel=document.getElementById('pais');if(item.pais_nome&&paisSel){const op=[...paisSel.options].find(o=>normalizarLocalComparacao(o.value)===normalizarLocalComparacao(item.pais_nome)||normalizarLocalComparacao(o.textContent)===normalizarLocalComparacao(item.pais_nome));if(op){paisSel.value=op.value;atualizarLocal();}}
+ const ufSel=document.getElementById('uf');if(ufSel&&!ufSel.disabled){const op=[...ufSel.options].find(o=>String(o.value).toUpperCase()===String(item.unidade_codigo||'').toUpperCase()||normalizarLocalComparacao(o.textContent)===normalizarLocalComparacao(item.unidade_nome));if(op)ufSel.value=op.value;}}
+function guardarLocalMeuEvento(item){MeuEventoSelecionado={place_id:item.place_id||item.id||'',nome:item.nome||'',endereco:item.endereco||'',pais_codigo:item.pais_codigo||'',unidade_codigo:item.unidade_codigo||'',cidade:item.cidade||''};}
+
+let timerSugestoesLocal=null;
+let abortSugestoesLocal=null;
+let indiceSugestaoLocal=-1;
+async function buscarSugestoesLocal(q){
+ const ctx=contextoBuscaEndereco();
+ const params=new URLSearchParams({q,pais:ctx.pais||'',uf:ctx.uf||'',ufTexto:ctx.ufTexto||'',paisCodigo:ctx.paisCodigo||'',unidadeCodigo:ctx.unidadeCodigo||''});
+ if(abortSugestoesLocal)abortSugestoesLocal.abort();
+ abortSugestoesLocal=new AbortController();
+ const r=await fetch(API+'/geocode/sugestoes?'+params.toString(),{signal:abortSugestoesLocal.signal});
+ const j=await r.json().catch(()=>({}));
+ if(!r.ok)throw new Error(j.error||'Não foi possível buscar sugestões.');
+ return Array.isArray(j.resultados)?j.resultados:[];
+}
+function fecharSugestoesLocal(){const box=document.getElementById('sugestoesLocalEvento'),input=document.getElementById('local_evento');indiceSugestaoLocal=-1;if(input){input.setAttribute('aria-expanded','false');input.removeAttribute('aria-activedescendant')}if(box){box.hidden=true;box.innerHTML=''}}
+function ativarSugestaoMeuEvento(indice){const input=document.getElementById('local_evento');const opcoes=[...document.querySelectorAll('#sugestoesLocalEvento [role="option"]')];if(!opcoes.length)return;indiceSugestaoLocal=(indice+opcoes.length)%opcoes.length;opcoes.forEach((o,i)=>o.setAttribute('aria-selected',i===indiceSugestaoLocal?'true':'false'));input?.setAttribute('aria-activedescendant',opcoes[indiceSugestaoLocal].id);opcoes[indiceSugestaoLocal].scrollIntoView({block:'nearest'})}
+function mostrarSugestoesLocal(resultados){
+ const box=document.getElementById('sugestoesLocalEvento'),input=document.getElementById('local_evento');if(!box||!input)return;
+ box.innerHTML='';indiceSugestaoLocal=-1;
+ if(!resultados.length){fecharSugestoesLocal();setLocalizacaoStatus('Nenhuma sugestão encontrada. Você ainda pode usar o botão Buscar coordenadas pelo endereço.','');return;}
+ resultados.slice(0,5).forEach((item,i)=>{
+  const b=document.createElement('button');b.type='button';b.id='sugestao-meu-evento-'+i;b.setAttribute('role','option');b.setAttribute('aria-selected','false');
+  b.textContent=item.nome+(item.endereco&&item.endereco!==item.nome?' — '+item.endereco:'');
+  b.addEventListener('click',async()=>{const ctx=contextoBuscaEndereco();input.value=textoCompletoLocal(item);preencherCoordenadas(item.lat,item.lon);guardarLocalMeuEvento(item);if(await confirmarAtualizacaoRegiaoMeuEvento(item,ctx))aplicarRegiaoMeuEvento(item);fecharSugestoesLocal();marcarAlteracao();setLocalizacaoStatus('Local selecionado com nome, endereço e coordenadas. Confira o país e a unidade administrativa.','success')});
+  box.appendChild(b);
+ });
+ box.hidden=false;input.setAttribute('aria-expanded','true');setLocalizacaoStatus(`${resultados.slice(0,5).length} sugestões disponíveis. Use as setas e Enter para selecionar.`,'');
+}
+function instalarBuscaAssistidaLocal(){
+ const input=document.getElementById('local_evento');if(!input)return;
+ input.setAttribute('role','combobox');input.setAttribute('aria-autocomplete','list');input.setAttribute('aria-expanded','false');
+ input.addEventListener('input',()=>{clearTimeout(timerSugestoesLocal);const q=input.value.trim();if(q.length<3){fecharSugestoesLocal();return;}setLocalizacaoStatus('Buscando sugestões de locais...','');timerSugestoesLocal=setTimeout(async()=>{try{mostrarSugestoesLocal(await buscarSugestoesLocal(q))}catch(e){if(e.name!=='AbortError'){fecharSugestoesLocal();setLocalizacaoStatus(e.message||'Não foi possível buscar sugestões.','error')}}},400)});
+ input.addEventListener('keydown',e=>{const opcoes=[...document.querySelectorAll('#sugestoesLocalEvento [role="option"]')];if(e.key==='Escape'){fecharSugestoesLocal();return}if(!opcoes.length)return;if(e.key==='ArrowDown'){e.preventDefault();ativarSugestaoMeuEvento(indiceSugestaoLocal+1)}else if(e.key==='ArrowUp'){e.preventDefault();ativarSugestaoMeuEvento(indiceSugestaoLocal-1)}else if(e.key==='Enter'&&indiceSugestaoLocal>=0){e.preventDefault();opcoes[indiceSugestaoLocal].click()}});
+ document.addEventListener('click',e=>{if(!e.target.closest('#localEventoBox'))fecharSugestoesLocal()});
+}
+async function geocodeViaBackend(q,ctx){const params=new URLSearchParams({q,pais:ctx.pais||'',uf:ctx.uf||'',ufTexto:ctx.ufTexto||'',paisCodigo:ctx.paisCodigo||'',unidadeCodigo:ctx.unidadeCodigo||''});const r=await fetch(API+'/geocode?'+params.toString());const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'Não foi possível buscar as coordenadas.');const info=j.resultado;if(!info)throw new Error('Local não encontrado.');return{lat:info.lat,lon:info.lon,display_name:info.endereco||info.nome||'',provider:info.provedor}}
+async function geocodeNominatimLocal(q,ctx){for(const consulta of variantesConsultaLocal(q,ctx)){let url='https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=10&accept-language=pt-BR&q='+encodeURIComponent(consulta);if(ctx.codigoPais)url+='&countrycodes='+encodeURIComponent(ctx.codigoPais);const r=await fetch(url);if(!r.ok)continue;const lista=await r.json();const valido=(lista||[]).find(item=>resultadoDentroDoContexto(item,ctx));if(valido)return valido;}throw new Error('Local não encontrado na região selecionada. Tente informar bairro, cidade ou endereço completo.')}
+async function geocodeEnderecoRestrito(q){const ctx=contextoBuscaEndereco();try{return await geocodeViaBackend(q,ctx)}catch(e){return await geocodeNominatimLocal(q,ctx)}}
+function setLocalizacaoStatus(msg,cls){const el=document.getElementById('localizacaoStatus');if(!el)return;el.textContent=msg;el.className='msg'+(cls?' '+cls:'')}
+function preencherCoordenadas(lat,lon){document.getElementById('latitude').value=Number(lat).toFixed(6);document.getElementById('longitude').value=Number(lon).toFixed(6)}
+async function buscarCoordenadasEvento(){const q=document.getElementById('local_evento').value.trim();if(!q){setLocalizacaoStatus('Informe o nome ou endereço do local antes de buscar.','error');return}setLocalizacaoStatus('Buscando coordenadas dentro do país e da unidade administrativa selecionados...','');try{const info=await geocodeEnderecoRestrito(q);preencherCoordenadas(info.lat,info.lon);setLocalizacaoStatus('Coordenadas encontradas dentro da região selecionada. Confira se correspondem ao local correto.','success')}catch(e){setLocalizacaoStatus(e.message||'Não foi possível buscar as coordenadas.','error')}}
+function valorCampo(id){const el=document.getElementById(id);return el?el.value:''}
+
+function ajustarAcessoOuvintesMeuEvento(){
+ const tipoEventoEl=document.getElementById('tipo_evento');
+ const box=document.getElementById('acessoOuvintesBox');
+ const sel=document.getElementById('divulgar_acesso_ouvintes');
+ if(!tipoEventoEl||!box||!sel) return;
+ const servicoAtual=servicosSelecionadosEdicao().length?servicosSelecionadosEdicao():servicosEvento(eventoAtual); const ocultar = tipoEventoEl.value === 'privado' || servicoSomenteDivulgacao(servicoAtual) || servicoSomenteProfissional(servicoAtual);
+ box.classList.toggle('hidden', ocultar);
+ if(ocultar){ sel.value='false'; sel.disabled=true; }
+ else { sel.disabled=false; }
+}
+
+function atualizarAbrangenciaMeuEvento(){const modalidade=valorCampo('modalidade_evento')||'presencial';const tem=window.AUDESC_MODALIDADES_EVENTO?.temTransmissao(modalidade);const ab=document.getElementById('abrangenciaDivulgacaoBox');const ps=document.getElementById('paisesDivulgacaoBox');const sel=document.getElementById('abrangencia_divulgacao');ab?.classList.toggle('campo-oculto',!tem);if(sel){sel.disabled=!edicaoAtiva()||!tem;sel.required=!!tem;}const internacional=tem&&sel?.value==='internacional';ps?.classList.toggle('campo-oculto',!internacional);document.querySelectorAll('input[name="paises_divulgacao"]').forEach(i=>i.disabled=!edicaoAtiva()||!internacional);}
+function paisesDivulgacaoMeuEvento(){return [...document.querySelectorAll('input[name="paises_divulgacao"]:checked')].map(i=>i.value);}
+async function salvar(){try{validarLimitesAntesDeSalvar();const s=await sessao();const ctxLocalizacao=contextoBuscaEndereco();const servicos=servicosSelecionadosEdicao();if(!servicos.length)throw new Error('Selecione pelo menos um serviço.');const servico=window.AUDESC_CONFIG?.servicos.getPrincipalLegado(servicos)||'audesc_transmissao';const camposCfgEdicao=camposConfigFormulario();const categoriaCfg=camposCfgEdicao.categoria_evento||{visivel:true,obrigatorio:true};const categoriaSelecionada=document.getElementById('categoria_evento')?.value||'';if(categoriaCfg.visivel!==false&&categoriaCfg.obrigatorio&&!categoriaSelecionada)throw new Error('Selecione a categoria do evento.');const classificacaoCfg=camposCfgEdicao.classificacao_etaria||{visivel:true,obrigatorio:false};const classificacaoSelecionada=document.getElementById('classificacao_etaria')?.value||'';if(classificacaoCfg.visivel!==false&&classificacaoCfg.obrigatorio&&!classificacaoSelecionada)throw new Error('Selecione a classificação etária.');const modalidadeSelecionada=valorCampo('modalidade_evento')||'presencial';const abrangenciaSelecionada=valorCampo('abrangencia_divulgacao')||'';const paisesSelecionados=paisesDivulgacaoMeuEvento();if(window.AUDESC_MODALIDADES_EVENTO?.temTransmissao(modalidadeSelecionada)&&!abrangenciaSelecionada)throw new Error('Selecione a abrangência da divulgação.');if(abrangenciaSelecionada==='internacional'&&!paisesSelecionados.length)throw new Error('Selecione pelo menos um país para a divulgação internacional.');
+function arquivoImagemMeuEvento(){return document.getElementById('imagem_evento_arquivo')?.files?.[0]||null}
+function arquivoParaDataUrlMeuEvento(file){return new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result||''));r.onerror=()=>reject(new Error('Não foi possível ler a imagem.'));r.readAsDataURL(file)})}
+async function atualizarImagemMeuEvento(token){
+ const file=arquivoImagemMeuEvento(),alt=String(document.getElementById('imagem_evento_alt')?.value||'').trim();
+ if(removerImagemEventoSolicitado){const r=await fetch(API+'/eventos/'+encodeURIComponent(eventoAtual.id)+'/imagem',{method:'DELETE',headers:{Authorization:'Bearer '+token}});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'Erro ao remover imagem.');return j.evento||null}
+ if(file){if(!['image/jpeg','image/png','image/webp'].includes(file.type))throw new Error('Use uma imagem JPEG, PNG ou WebP.');if(file.size>1572864)throw new Error('A imagem não pode ultrapassar 1,5 MB.');if(!alt)throw new Error('Informe o texto alternativo da imagem.');const data_url=await arquivoParaDataUrlMeuEvento(file);const r=await fetch(API+'/eventos/'+encodeURIComponent(eventoAtual.id)+'/imagem',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({data_url,alt})});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'Erro ao enviar imagem.');return j.evento||null}
+ if(eventoAtual.imagem_evento_url&&alt!==String(eventoAtual.imagem_evento_alt||'')){const r=await fetch(API+'/eventos/'+encodeURIComponent(eventoAtual.id)+'/imagem',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({alt})});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'Erro ao atualizar texto alternativo.');return j.evento||null}
+ return null;
+}
+
+const body={titulo_original:valorCampo('titulo_original'),descricao_original:valorCampo('descricao_original'),categoria_evento:categoriaSelecionada,classificacao_etaria:classificacaoSelecionada,modalidade_evento:modalidadeSelecionada,abrangencia_divulgacao:abrangenciaSelecionada||null,paises_divulgacao:paisesSelecionados,tipo_evento:valorCampo('tipo_evento')||'publico',divulgar_acesso_ouvintes:(valorCampo('tipo_evento')==='privado'?false:(valorCampo('divulgar_acesso_ouvintes')==='true')),tipo_servico:servico,servicos_solicitados:servicos,data_evento:valorCampo('data_evento')||null,duracao_horas:(servicoComTransmissao(servicos)||servicoSomenteProfissional(servicos))?valorCampo('duracao_horas'):null,max_ouvintes:servicoComTransmissao(servicos)?valorCampo('max_ouvintes'):null,pais:valorCampo('pais'),uf:document.getElementById('uf')?.disabled?'':valorCampo('uf'),origem_transmissao:valorCampo('pais')==='Internacional'?valorCampo('origem_transmissao'):'',local_evento:valorCampo('local_evento'),local_nome:MeuEventoSelecionado?.nome||eventoAtual?.local_nome||'',local_endereco:MeuEventoSelecionado?.endereco||eventoAtual?.local_endereco||'',google_place_id:MeuEventoSelecionado?.place_id||eventoAtual?.google_place_id||'',local_pais_codigo:MeuEventoSelecionado?.pais_codigo||eventoAtual?.local_pais_codigo||'',local_unidade_codigo:MeuEventoSelecionado?.unidade_codigo||eventoAtual?.local_unidade_codigo||'',latitude:valorCampo('latitude'),longitude:valorCampo('longitude'),site_oficial:valorCampo('site_oficial'),link_ingressos:valorCampo('link_ingressos'),link_inscricao:valorCampo('link_inscricao'),link_programacao:valorCampo('link_programacao'),link_acessibilidade:valorCampo('link_acessibilidade'),pais_codigo:ctxLocalizacao.paisCodigo||'',unidade_codigo:ctxLocalizacao.unidadeCodigo||'',cidade:''};['tipo_evento','divulgar_acesso_ouvintes','duracao_horas','max_ouvintes'].forEach(id=>{const regra=regraCampoServicoAtual(id); if(!regra)return; if(regra.comportamento==='fixo')body[id]=regra.valor??''; if(regra.comportamento==='oculto_sem_valor')delete body[id];});setMsg('Salvando alterações...','');const r=await fetch(API+'/meus-eventos/'+encodeURIComponent(eventoAtual.id),{method:'PATCH',headers:{'Content-Type':'application/json',Authorization:'Bearer '+s.access_token},body:JSON.stringify(body)});const j=await r.json();if(!r.ok)throw new Error(j.error||'Erro ao salvar.');eventoAtual=j.evento;const imagemAtualizada=await atualizarImagemMeuEvento(s.access_token);if(imagemAtualizada)eventoAtual=imagemAtualizada;removerImagemEventoSolicitado=false;modoEdicao=false;formularioAlterado=false;render();setMsg('Evento salvo com sucesso.','success')}catch(e){setMsg('Erro ao salvar: '+(e.message||'falha desconhecida.'),'error')}}
+document.addEventListener('click',e=>{if(e.target&&e.target.id==='removerImagemEvento'){removerImagemEventoSolicitado=true;const box=document.getElementById('imagemEventoBox');if(box)box.querySelectorAll('img').forEach(i=>i.remove());e.target.hidden=true;const alt=document.getElementById('imagem_evento_alt');if(alt)alt.value='';setMsg('A imagem será removida quando você salvar as alterações.','')}});
+carregar();
+</script></body></html>

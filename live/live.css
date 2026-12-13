@@ -1,0 +1,120 @@
+:root{
+  --bg:#f5f7fb;--fg:#1d2433;--muted:#5d6678;--primary:#1f3c88;--secondary:#e9eef9;
+  --danger:#b3261e;--success:#0d7a46;--warning:#996000;
+  --card:#fff;--border:#d8deea;--shadow:0 8px 24px rgba(0,0,0,.08);--radius:16px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--fg);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
+.main{padding:20px 16px 40px;max-width:1120px;margin:0 auto}
+.topbar{padding:20px 16px 0}.topbar h1{margin:0;font-size:1.6rem}.subtitle{margin:.25rem 0 0;color:var(--muted)}
+.panel{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px;margin:16px 0}
+.field{display:flex;flex-direction:column;gap:8px;margin:12px 0}
+.field input,.field select,.field textarea{min-height:48px;padding:12px 14px;border:1px solid var(--border);border-radius:12px;font-size:16px;background:#fff}
+.actions{display:flex;flex-wrap:wrap;gap:12px;margin:12px 0}
+button,.button-link{min-height:48px;padding:12px 16px;border:none;border-radius:12px;background:var(--primary);color:#fff;font-size:16px;font-weight:600;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+button.secondary,.button-link.secondary{background:var(--secondary);color:var(--fg)}
+button.ghost{background:#fff;color:var(--fg);border:1px solid var(--border)}
+button.danger{background:var(--danger);color:#fff}
+button.mute-active{background:var(--danger)!important;color:#fff!important;outline:3px solid rgba(179,38,30,.2)}
+.status{padding:14px;border-radius:12px;background:#eef2fa;border:1px solid var(--border);line-height:1.5;white-space:pre-wrap}
+.status.success{background:#edf8f1;border-color:#bde3c9}
+.status.warning{background:#fff6e9;border-color:#f1d29a}
+.grid{display:grid;gap:16px}.grid.two{grid-template-columns:1fr}.grid.three{grid-template-columns:1fr}
+audio{width:100%}.hint,small{color:var(--muted)}
+.kv{display:grid;gap:10px}.kv strong{display:block;margin-bottom:4px}
+.codebox{background:#0f172a;color:#fff;border-radius:12px;padding:12px 14px;overflow-wrap:anywhere}
+.copy-row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.listbox{border:1px solid var(--border);border-radius:12px;padding:12px;background:#fff;min-height:72px}
+.participant-item,.message-item{padding:10px 0;border-bottom:1px solid var(--border)}
+.participant-item:last-child,.message-item:last-child{border-bottom:none}
+.screen-step{display:none}
+.screen-step.active{display:block}
+.inline-title{font-size:1rem;font-weight:700;margin-bottom:6px}
+.badge{display:inline-block;padding:6px 10px;border-radius:999px;background:#eef2fa;color:#1f3c88;font-weight:700;font-size:.9rem}
+.meta-line{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+@media (min-width:720px){.grid.two{grid-template-columns:1fr 1fr}.grid.three{grid-template-columns:1fr 1fr 1fr}}
+
+
+details.collapse {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: #fff;
+  margin: 16px 0;
+  overflow: hidden;
+}
+details.collapse > summary {
+  list-style: none;
+  cursor: pointer;
+  padding: 14px 16px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+details.collapse > summary::-webkit-details-marker {
+  display: none;
+}
+details.collapse .collapse-body {
+  padding: 0 16px 16px 16px;
+  border-top: 1px solid var(--border);
+}
+.stack-actions {
+  display: grid;
+  gap: 12px;
+}
+.stack-actions button {
+  width: 100%;
+  justify-content: center;
+}
+.top-link-wrap {
+  margin: 16px 16px 0 16px;
+}
+
+/* Fase 6.14 - tipos de mensagens */
+.message-type-avaliacao { color: #176b35; }
+.message-type-sistema { color: #165a9b; }
+.message-type-alerta { color: #a32920; font-weight: 600; background: rgba(163,41,32,.06); }
+.message-type-mensagem { color: inherit; }
+
+
+.sr-only {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  overflow: hidden !important;
+  clip: rect(0, 0, 0, 0) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+}
+
+/* Fase 6.14.2 - temporizadores visuais sem anúncios automáticos */
+#transmissionTimeStatus.warning, #receiverTimeStatus.warning {
+  border-width: 2px;
+  font-weight: 700;
+}
+
+/* Fase 6.14.6 - confirmação não bloqueante e contagem visual */
+.confirmation-dialog {
+  width: min(92vw, 520px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0;
+  color: var(--fg);
+  background: var(--card);
+  box-shadow: var(--shadow);
+}
+.confirmation-dialog::backdrop {
+  background: rgba(15, 23, 42, .45);
+}
+.confirmation-dialog-content {
+  padding: 20px;
+}
+.confirmation-dialog-content h2 {
+  margin-top: 0;
+}
+#requestADEvaluationBtn:disabled {
+  opacity: .65;
+  cursor: not-allowed;
+}

@@ -1,0 +1,8 @@
+{
+  "name": "Audesc",
+  "short_name": "Audesc",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f5f7fb",
+  "theme_color": "#1f3c88"
+}

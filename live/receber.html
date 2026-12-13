@@ -1,0 +1,942 @@
+<!doctype html>
+<html lang="pt-BR">
+<head><meta name="robots" content="noindex,nofollow"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://audesc-events-api-testes.onrender.com https://vdtwfqnjfqswliefwccx.supabase.co https://nominatim.openstreetmap.org; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdn.paddle.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: data: https://vdtwfqnjfqswliefwccx.supabase.co https://audesc-events-api-testes.onrender.com; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>TESTES — Audesc Ao Vivo — Receber</title>
+  <link rel="stylesheet" href="live.css">
+<style>[data-audesc-guia][hidden]{display:none!important}</style>
+</head>
+<body><aside aria-label="Ambiente de testes" style="padding:12px;background:#fff3b0;color:#111;border:2px solid #333;font:1rem system-ui"><strong>AUDESC — AMBIENTE DE TESTES.</strong> Use somente dados fictícios e a senha exclusiva de testes. Pagamentos, e-mails e transmissão ao vivo ainda não estão habilitados.</aside>
+<div style="margin:16px 16px 0 16px; display:flex; gap:12px; flex-wrap:wrap;">
+  <a class="button-link secondary" href="../index.html">Voltar</a>
+  <a class="button-link secondary" data-audesc-guia="guia-rapido-receptor" hidden href="../guia-rapido-receptor.html" target="_blank" rel="noopener noreferrer">Guia Rápido do Receptor</a>
+</div>
+<header class="topbar">
+  <h1>Audesc Ao Vivo</h1>
+  <p class="subtitle">Recepção de audiodescrição</p>
+</header>
+
+<main class="main">
+  <div id="actionAnnouncement" class="sr-only" role="status" aria-live="assertive" aria-atomic="true"></div>
+  <div id="receivedMessageAnnouncement" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
+  <section id="step-form" class="screen-step active">
+    <section class="panel">
+      <h2>Entrar como ouvinte</h2>
+      <div class="grid two">
+        <label class="field">
+          <span>Nome do ouvinte (opcional)</span>
+          <input id="receiverName" type="text">
+        </label>
+        <label class="field">
+          <span>Código da sala</span>
+          <input id="roomCode" type="text" required aria-required="true">
+        </label>
+      </div>
+      <div class="actions">
+        <button id="joinBtn" type="button">Entrar</button>
+        <button id="resumeLastRoomBtn" class="secondary" type="button">Retomar última sala</button>
+      </div>
+      <div id="receiverStatus" class="status">Status: aguardando entrada na sala.</div>
+      <div id="receiverGpsStatus" class="status">Controle de presença: aguardando verificação.</div>
+    </section>
+  </section>
+
+  <section id="step-room" class="screen-step">
+    <section class="panel">
+      <h2>Conexão ativa</h2>
+      <div class="meta-line">
+        <span class="badge" id="eventBadge">Evento</span>
+        <span class="badge" id="transmitterBadge">Transmissor</span>
+        <span class="badge" id="roomBadge">Sala</span>
+      </div>
+      <div class="actions">
+        <button id="resumeAudioBtn" class="ghost" type="button">Retomar áudio</button>
+        <button id="leaveBtn" class="secondary" type="button">Sair</button>
+      </div>
+<div id="receiverStatus2" class="status">Status: conectado e ouvindo automaticamente.</div>
+      <div id="receiverTimeStatus" class="status">Janela de transmissão: aguardando verificação.</div>
+    </section>
+
+    <audio id="remoteAudio" autoplay playsinline hidden></audio>
+
+    <details class="collapse" id="receiverInstantMessagesDetails">
+        <summary>Comunicação instantânea</summary>
+        <div class="collapse-body">
+          <div class="stack-actions">
+            <button id="feedbackNormalBtn" class="secondary" type="button">Áudio normal.</button>
+            <button id="feedbackLowBtn" class="secondary" type="button">Áudio baixo.</button>
+            <button id="feedbackFailBtn" class="secondary" type="button">Áudio falhando.</button>
+            <button id="feedbackNoAudioBtn" class="secondary" type="button">Sem áudio.</button>
+            <button id="helpBtn" class="secondary" type="button">Preciso de auxílio presencial.</button>
+            <button id="openADEvaluationBtn" class="secondary" type="button" hidden disabled>Avaliar o audiodescritor</button>
+          </div>
+        </div>
+      </details>
+
+<details class="collapse" id="receiverSentMessagesDetails">
+      <summary id="receiverMessagesSummary">Mensagens recebidas (0)</summary>
+      <div class="collapse-body">
+        <div id="messagesBox" class="listbox">Nenhuma mensagem recebida ainda.</div>
+      </div>
+    </details>
+
+    <section id="adEvaluationPanel" class="panel" hidden aria-labelledby="adEvaluationTitle">
+      <div id="adEvaluationAnnouncement" role="status" aria-live="polite"></div>
+      <h2 id="adEvaluationTitle">Avaliar o audiodescritor</h2>
+      <p id="adEvaluationDeadline" class="hint"></p>
+      <form id="adEvaluationForm">
+        <label class="field" id="evaluationFieldGeneral"><span>Nota para a audiodescrição</span><select id="adEvaluationScore" required><option value="">Selecione uma nota</option><option value="1">1 estrela — Muito ruim</option><option value="2">2 estrelas — Ruim</option><option value="3">3 estrelas — Regular</option><option value="4">4 estrelas — Boa</option><option value="5">5 estrelas — Excelente</option></select></label>
+        <label class="field"><span id="adEvaluationCommentLabel">Comentário opcional</span><textarea id="adEvaluationComment" maxlength="500" rows="4"></textarea></label>
+        <div class="actions"><button type="submit">Enviar avaliação</button></div>
+        <div id="adEvaluationStatus" class="status" role="status" aria-live="polite"></div>
+      </form>
+    </section>
+
+    <section id="evaluationPanel" class="panel" hidden aria-labelledby="evaluationTitle">
+      <div id="evaluationAnnouncement" role="status" aria-live="polite"></div>
+      <h2 id="evaluationTitle">Avalie sua experiência neste evento</h2>
+      <p id="evaluationDeadline" class="hint"></p>
+      <div class="actions"><button id="openEvaluationBtn" type="button">Avaliar transmissão</button><button id="dismissEvaluationBtn" class="secondary" type="button">Dispensar</button></div>
+      <form id="evaluationForm" hidden>
+        <label class="field" id="evaluationFieldAD"><span>Avaliação geral</span><select id="evaluationGeneral" required><option value="">Selecione</option><option value="1">1 estrela — Muito ruim</option><option value="2">2 estrelas — Ruim</option><option value="3">3 estrelas — Regular</option><option value="4">4 estrelas — Boa</option><option value="5">5 estrelas — Excelente</option></select></label>
+        <label class="field" id="evaluationFieldAudio"><span>Qualidade da audiodescrição</span><select id="evaluationAD" required><option value="">Selecione</option><option value="5">Excelente</option><option value="4">Boa</option><option value="3">Regular</option><option value="2">Ruim</option><option value="1">Muito ruim</option></select></label>
+        <label class="field" id="evaluationFieldAutonomy"><span>Qualidade do áudio</span><select id="evaluationAudio" required><option value="">Selecione</option><option value="5">Excelente</option><option value="4">Boa</option><option value="3">Regular</option><option value="2">Ruim</option><option value="1">Muito ruim</option></select></label>
+        <label class="field" id="evaluationFieldRecommendation"><span>Você conseguiu acompanhar com autonomia?</span><select id="evaluationAutonomy" required><option value="">Selecione</option><option value="5">Sim, completamente</option><option value="4">Sim, com pequenas dificuldades</option><option value="3">Parcialmente</option><option value="1">Não</option></select></label>
+        <label class="field" id="evaluationFieldComment"><span>Você recomendaria este evento acessível? (0 a 10)</span><select id="evaluationRecommendation"><option value="">Prefiro não responder</option><option value="0">0 — Não recomendaria</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10 — Recomendaria totalmente</option></select></label>
+        <label class="field"><span>Comentários e sugestões (opcional)</span><span class="hint">Seu comentário é muito importante para nós. Conte como foi sua experiência ou deixe suas sugestões para que possamos aprimorar continuamente os serviços do Audesc.</span><textarea id="evaluationComment" maxlength="1000" rows="5"></textarea></label>
+        <div class="actions"><button type="submit">Enviar avaliação</button></div>
+        <div id="evaluationStatus" class="status" role="status" aria-live="polite"></div>
+      </form>
+    </section>
+
+    <details class="collapse" id="settingsDetails">
+      <summary>Configurações</summary>
+      <div class="collapse-body">
+        <label class="field">
+          <span>
+            <input id="soundAlertEnabled" type="checkbox" checked>
+            Ativar alerta sonoro para mensagens recebidas
+          </span>
+        </label>
+        <button id="testSoundAlertBtn" class="ghost" type="button">Testar alerta sonoro</button>
+        <label class="field">
+          <span>
+            <input id="announceReceivedMessages" type="checkbox" checked>
+            Anunciar mensagens recebidas automaticamente
+          </span>
+        </label>
+        <div id="diagnosticBox" class="status">recursos de transmissão ainda não carregados.</div>
+      </div>
+    </details>
+
+  </section>
+</main>
+
+<script src="livekit-config.js"></script>
+<script src="common.js"></script>
+<script>
+(function() {
+  const C = window.AudescLiveCommon;
+  const EVENTS_API_URL = 'https://audesc-events-api-testes.onrender.com';
+  let avaliacaoInstantaneaHabilitada = false;
+  function definirAvaliacaoInstantaneaDisponivel(disponivel){
+    const btn=document.getElementById('openADEvaluationBtn');
+    const panel=document.getElementById('adEvaluationPanel');
+    if(btn){
+      btn.hidden=!avaliacaoInstantaneaHabilitada;
+      btn.disabled=!disponivel;
+    }
+    if(!disponivel && panel) panel.hidden=true;
+  }
+  function ocultarAvaliacaoInstantanea(){
+    definirAvaliacaoInstantaneaDisponivel(false);
+    currentADEvaluationRequest=null;
+    clearTimeout(adEvaluationTimer);
+  }
+  const ITENS_AVALIACAO_PADRAO={
+    avaliacao_geral:{exibir:true,obrigatorio:true},
+    qualidade_audiodescricao:{exibir:true,obrigatorio:true},
+    qualidade_audio:{exibir:true,obrigatorio:true},
+    autonomia:{exibir:true,obrigatorio:true},
+    recomendacao:{exibir:true,obrigatorio:false},
+    comentario:{exibir:true,obrigatorio:false}
+  };
+  let itensAvaliacaoFinal=JSON.parse(JSON.stringify(ITENS_AVALIACAO_PADRAO));
+  function aplicarItensAvaliacaoFinal(itens){
+    itensAvaliacaoFinal=Object.assign({},ITENS_AVALIACAO_PADRAO,itens||{});
+    const defs=[
+      ['avaliacao_geral','evaluationFieldGeneral','evaluationGeneral'],
+      ['qualidade_audiodescricao','evaluationFieldAD','evaluationAD'],
+      ['qualidade_audio','evaluationFieldAudio','evaluationAudio'],
+      ['autonomia','evaluationFieldAutonomy','evaluationAutonomy'],
+      ['recomendacao','evaluationFieldRecommendation','evaluationRecommendation'],
+      ['comentario','evaluationFieldComment','evaluationComment']
+    ];
+    defs.forEach(([chave,wrapId,inputId])=>{
+      const regra=itensAvaliacaoFinal[chave]||{}, wrap=document.getElementById(wrapId), input=document.getElementById(inputId);
+      if(wrap) wrap.hidden=regra.exibir===false;
+      if(input) input.required=regra.exibir!==false && regra.obrigatorio===true;
+    });
+  }
+
+  async function carregarConfiguracaoAvaliacaoInstantanea(){
+    try{
+      const resp=await fetch(EVENTS_API_URL+'/public/avaliacoes/configuracao',{cache:'no-store'});
+      const cfg=await resp.json();
+      if(!resp.ok) throw new Error(cfg.error||'Falha ao consultar configuração.');
+      avaliacaoInstantaneaHabilitada=cfg.avaliacao_instantanea_ativa!==false;
+      aplicarItensAvaliacaoFinal(cfg.itens_avaliacao);
+    }catch(e){
+      avaliacaoInstantaneaHabilitada=false;
+    }
+    if(!avaliacaoInstantaneaHabilitada) ocultarAvaliacaoInstantanea();
+    else definirAvaliacaoInstantaneaDisponivel(false);
+  }
+  let LK = null, room = null, roomCode = '', receiverName = '', transmitterName = 'Aguardando audiodescritor(a)', eventName = 'Evento ao vivo', messages = [], activeSession = false, messagesBlocked = false;
+  let transmissionWindowTimer = null;
+  let connectionInProgress = false;
+  let participationTimer = null, evaluationTimer = null, finalEvaluationAnnouncementTimer = null, finalEvaluationFormOpen = false, currentADEvaluationRequest = null, adEvaluationTimer = null, lastSubmittedADEvaluationRequestId = null;
+  const listenerIdKey='audesc_listener_id';
+  let listenerId=localStorage.getItem(listenerIdKey); if(!listenerId){listenerId=(crypto.randomUUID?crypto.randomUUID():('l_'+Date.now()+'_'+Math.random().toString(36).slice(2)));localStorage.setItem(listenerIdKey,listenerId);}
+  // O nome informado pelo ouvinte é apenas o nome visível.
+  // A identidade técnica do LiveKit precisa ser única para que duas pessoas com o mesmo nome
+  // possam permanecer conectadas simultaneamente. sessionStorage mantém a mesma identidade
+  // técnica durante recargas/reconexões desta aba, sem compartilhá-la com outras abas.
+  const listenerConnectionIdentityKey='audesc_listener_connection_identity';
+  let listenerConnectionIdentity=sessionStorage.getItem(listenerConnectionIdentityKey);
+  if(!listenerConnectionIdentity){
+    const uniquePart=(crypto.randomUUID?crypto.randomUUID():Date.now()+'_'+Math.random().toString(36).slice(2));
+    listenerConnectionIdentity='ouvinte_'+uniquePart;
+    sessionStorage.setItem(listenerConnectionIdentityKey,listenerConnectionIdentity);
+  }
+  const audioEl = document.getElementById('remoteAudio');
+
+
+  async function registrarParticipacao(){
+    if(!roomCode) return; await fetch(EVENTS_API_URL+'/public/salas/'+encodeURIComponent(roomCode)+'/participacao',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ouvinte_id:listenerId,nome_ouvinte:receiverName})}).catch(()=>{});
+    clearInterval(participationTimer); participationTimer=setInterval(()=>fetch(EVENTS_API_URL+'/public/salas/'+encodeURIComponent(roomCode)+'/participacao/atividade',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ouvinte_id:listenerId})}).catch(()=>{}),30000);
+  }
+  function registrarSaida(){ if(!roomCode)return; const body=JSON.stringify({ouvinte_id:listenerId}); try{navigator.sendBeacon(EVENTS_API_URL+'/public/salas/'+encodeURIComponent(roomCode)+'/participacao/saida',new Blob([body],{type:'application/json'}));}catch(e){} }
+  function chaveDispensaAvaliacao(){
+    return 'audesc_evaluation_dismissed_'+roomCode+'_'+listenerId;
+  }
+  function avaliacaoFoiDispensada(expiraEm){
+    if(!roomCode||!expiraEm) return false;
+    try{return localStorage.getItem(chaveDispensaAvaliacao())===String(expiraEm);}catch(e){return false;}
+  }
+  function registrarDispensaAvaliacao(expiraEm){
+    if(!roomCode||!expiraEm) return;
+    try{localStorage.setItem(chaveDispensaAvaliacao(),String(expiraEm));}catch(e){}
+  }
+
+  function definirModoAvaliacaoFinal(ativo){
+    ['receiverInstantMessagesDetails','receiverSentMessagesDetails','settingsDetails'].forEach(id=>{
+      const el=document.getElementById(id);
+      if(el) el.hidden=!!ativo;
+    });
+  }
+
+  function pararAnuncioRepetidoAvaliacaoFinal(){
+    if(finalEvaluationAnnouncementTimer){
+      clearInterval(finalEvaluationAnnouncementTimer);
+      finalEvaluationAnnouncementTimer=null;
+    }
+  }
+
+  function iniciarAnuncioRepetidoAvaliacaoFinal(){
+    pararAnuncioRepetidoAvaliacaoFinal();
+    const anuncio=document.getElementById('evaluationAnnouncement');
+    if(!anuncio) return;
+    const mensagem='A transmissão foi encerrada. Por gentileza, avalie sua experiência neste evento e nos ajude a aprimorar os serviços do Audesc.';
+    const anunciar=()=>{
+      if(finalEvaluationFormOpen) return;
+      // Limpa e reinsere para gerar um novo anúncio deliberado no leitor de telas.
+      anuncio.textContent='';
+      window.setTimeout(()=>{ if(!finalEvaluationFormOpen) anuncio.textContent=mensagem; },50);
+    };
+    anuncio.setAttribute('aria-live','polite');
+    anuncio.textContent=mensagem;
+    finalEvaluationAnnouncementTimer=setInterval(anunciar,10000);
+  }
+
+  function encerrarCicloAvaliacaoFinal(mensagem){
+    finalEvaluationFormOpen=false;
+    pararAnuncioRepetidoAvaliacaoFinal();
+    definirModoAvaliacaoFinal(false);
+    clearInterval(evaluationTimer); evaluationTimer=null;
+    const panel=document.getElementById('evaluationPanel');
+    if(panel) panel.hidden=true;
+    document.getElementById('evaluationForm').hidden=true;
+    C.clearState('receiver');
+    C.switchStep('step-form');
+    C.setStatus('receiverStatus', mensagem || 'Status: avaliação final encerrada.', 'success');
+    const campo=document.getElementById('roomCode'); if(campo) campo.focus();
+  }
+
+  async function prepararAvaliacaoAposEncerramentoAutomatico(){
+    try{
+      const r=await fetch(EVENTS_API_URL+'/public/salas/'+encodeURIComponent(roomCode)+'/encerramento-automatico',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ouvinte_id:listenerId})});
+      const j=await r.json().catch(()=>({}));
+      if(!r.ok) throw new Error(j.error||'Não foi possível preparar a avaliação final.');
+      await aguardarAvaliacaoFinal();
+      if(j.avaliacao_ativa===false || !j.elegivel) encerrarCicloAvaliacaoFinal('Status: transmissão encerrada. De volta à entrada da sala.');
+    }catch(e){
+      C.setStatus('receiverStatus2','Status: transmissão encerrada. Não foi possível preparar a avaliação final: '+(e.message||e),'warning');
+      encerrarCicloAvaliacaoFinal('Status: transmissão encerrada.');
+    }
+  }
+  async function consultarAvaliacao(){
+    if(!roomCode || activeSession || finalEvaluationFormOpen)return {disponivel:false,ignorada:true};
+    try{
+      const r=await fetch(EVENTS_API_URL+'/public/salas/'+encodeURIComponent(roomCode)+'/avaliacao/status?ouvinte_id='+encodeURIComponent(listenerId),{cache:'no-store'});
+      const j=await r.json().catch(()=>({}));
+      if(!r.ok) throw new Error(j.error || 'Não foi possível consultar a avaliação final.');
+      const panel=document.getElementById('evaluationPanel');
+      const abrir=document.getElementById('openEvaluationBtn');
+      const dispensar=document.getElementById('dismissEvaluationBtn');
+      if(j.disponivel){
+        if(avaliacaoFoiDispensada(j.expira_em)){encerrarCicloAvaliacaoFinal('Status: avaliação dispensada. De volta à entrada da sala.');return;}
+        panel.hidden=false; abrir.hidden=false; dispensar.hidden=false;
+        definirModoAvaliacaoFinal(true);
+        document.getElementById('evaluationDeadline').textContent='Esta avaliação poderá ser enviada até '+new Date(j.expira_em).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'})+'.';
+        const anuncioFinal=document.getElementById('evaluationAnnouncement');
+        if(anuncioFinal && !finalEvaluationAnnouncementTimer && !finalEvaluationFormOpen) iniciarAnuncioRepetidoAvaliacaoFinal();
+        panel.dataset.expiraEm=String(j.expira_em||'');
+      }else if(j.encerrada && (j.expirou || j.respondida)){
+        encerrarCicloAvaliacaoFinal(j.respondida?'Status: avaliação já enviada. De volta à entrada da sala.':'Status: o tempo de disponibilidade da avaliação foi encerrado. De volta à entrada da sala.');
+      }else{
+        pararAnuncioRepetidoAvaliacaoFinal();
+        if(activeSession) definirModoAvaliacaoFinal(false);
+        panel.hidden=true; abrir.hidden=true; dispensar.hidden=true;
+        document.getElementById('evaluationForm').hidden=true;
+        document.getElementById('evaluationDeadline').textContent='';
+        document.getElementById('evaluationAnnouncement').textContent='';
+        panel.dataset.expiraEm='';
+      }
+      return j;
+    }catch(e){
+      C.setStatus('receiverStatus2','Status: não foi possível carregar a avaliação final: '+(e.message||e),'warning');
+      return {disponivel:false,erro:true};
+    }
+  }
+
+  async function aguardarAvaliacaoFinal(){
+    for(let tentativa=0; tentativa<8; tentativa++){
+      const resultado=await consultarAvaliacao();
+      if(resultado && (resultado.disponivel || resultado.respondida || resultado.expirou)) return resultado;
+      await new Promise(resolve=>setTimeout(resolve,750));
+    }
+    const resultado=await consultarAvaliacao();
+    if(!resultado || (!resultado.disponivel && !resultado.respondida && !resultado.expirou)){
+      C.setStatus('receiverStatus2','Status: transmissão encerrada, mas a avaliação final ainda não foi disponibilizada. Tente atualizar a página em alguns segundos.','warning');
+    }
+    return resultado;
+  }
+
+  function resetarFormularioAvaliacaoInstantanea(pedidoId){
+    const formulario=document.getElementById('adEvaluationForm');
+    const enviar=formulario?.querySelector('button[type=submit]');
+    document.getElementById('adEvaluationScore').value='';
+    document.getElementById('adEvaluationComment').value='';
+    document.getElementById('adEvaluationCommentLabel').textContent='Comentário opcional.';
+    const status=document.getElementById('adEvaluationStatus');
+    if(status){
+      status.textContent='';
+      status.className='status';
+    }
+    if(enviar) enviar.disabled=false;
+    if(lastSubmittedADEvaluationRequestId!==pedidoId) lastSubmittedADEvaluationRequestId=null;
+  }
+
+  function mostrarPedidoAvaliacaoAD(pedidoId,expiraEm,mensagem){
+    if(!avaliacaoInstantaneaHabilitada) return ocultarAvaliacaoInstantanea();
+    currentADEvaluationRequest={id:pedidoId,expiraEm};
+    const painel=document.getElementById('adEvaluationPanel');
+    resetarFormularioAvaliacaoInstantanea(pedidoId);
+    if(painel) painel.hidden=true;
+    const btn=document.getElementById('openADEvaluationBtn'); btn.hidden=false; btn.disabled=false;
+    document.getElementById('adEvaluationAnnouncement').textContent=mensagem||'O audiodescritor solicitou uma avaliação da audiodescrição.';
+    document.getElementById('adEvaluationDeadline').textContent=expiraEm?'Disponível até '+new Date(expiraEm).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+'.':'Disponível até que o audiodescritor faça um novo pedido ou a transmissão seja encerrada.';
+    const textoPedido = mensagem||'Por gentileza, avalie a minha audiodescrição.';
+    addMessage('Audiodescritor(a)',textoPedido,false);
+    anunciarMensagemRecebida('Audiodescritor(a)',textoPedido);
+    clearTimeout(adEvaluationTimer); adEvaluationTimer=null;
+    if(expiraEm) adEvaluationTimer=setTimeout(()=>{btn.disabled=true;document.getElementById('adEvaluationPanel').hidden=true;currentADEvaluationRequest=null;},Math.max(0,new Date(expiraEm).getTime()-Date.now()));
+  }
+  async function consultarPedidoAvaliacaoAD(){
+    if(!roomCode||!avaliacaoInstantaneaHabilitada) return ocultarAvaliacaoInstantanea();
+    try{
+      const r=await fetch(EVENTS_API_URL+'/public/salas/'+encodeURIComponent(roomCode)+'/avaliacao-instantanea/status?ouvinte_id='+encodeURIComponent(listenerId),{cache:'no-store'});
+      const j=await r.json();
+      if(j.ativa===false){
+        avaliacaoInstantaneaHabilitada=false;
+        return ocultarAvaliacaoInstantanea();
+      }
+      if(j.disponivel){
+        const pedidoNovo=!currentADEvaluationRequest||currentADEvaluationRequest.id!==j.pedido_id;
+        if(pedidoNovo && lastSubmittedADEvaluationRequestId!==j.pedido_id){
+          mostrarPedidoAvaliacaoAD(j.pedido_id,j.expira_em,j.mensagem);
+        }
+      }else{
+        currentADEvaluationRequest=null;
+        clearTimeout(adEvaluationTimer);
+        definirAvaliacaoInstantaneaDisponivel(false);
+      }
+    }catch(e){}
+  }
+
+  function gerarNomeOuvintePadrao() {
+    const numero = Math.floor(Math.random() * 9000) + 1000;
+    return 'Ouvinte' + numero;
+  }
+
+  function resetMessages() {
+    messages = [];
+    const box = document.getElementById('messagesBox');
+    const summary = document.getElementById('receiverMessagesSummary');
+    if (summary) summary.textContent = 'Mensagens recebidas (0)';
+    if (box) box.textContent = 'Nenhuma mensagem recebida ainda.';
+  }
+
+  C.attachBeforeUnload(() => activeSession);
+  let messageAudioContext = null;
+
+  function isSoundAlertEnabled() {
+    const checkbox = document.getElementById('soundAlertEnabled');
+    return !!(checkbox && checkbox.checked);
+  }
+
+  function ensureMessageAudioContext() {
+    try {
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextClass) return null;
+      if (!messageAudioContext) messageAudioContext = new AudioContextClass();
+      if (messageAudioContext.state === 'suspended') {
+        messageAudioContext.resume().catch(() => {});
+      }
+      return messageAudioContext;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function playMessageBeep(force = false) {
+    if (!force && !isSoundAlertEnabled()) return;
+    try {
+      const ctx = ensureMessageAudioContext();
+      if (!ctx) return;
+
+      const oscillator = ctx.createOscillator();
+      const gainNode = ctx.createGain();
+
+      oscillator.type = 'sine';
+      oscillator.frequency.setValueAtTime(900, ctx.currentTime);
+      gainNode.gain.setValueAtTime(0.001, ctx.currentTime);
+      gainNode.gain.exponentialRampToValueAtTime(0.2, ctx.currentTime + 0.01);
+      gainNode.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.13);
+
+      oscillator.connect(gainNode);
+      gainNode.connect(ctx.destination);
+
+      oscillator.start();
+      oscillator.stop(ctx.currentTime + 0.15);
+    } catch (e) {}
+  }
+
+  function setupSoundAlertControls() {
+    const checkbox = document.getElementById('soundAlertEnabled');
+    const testButton = document.getElementById('testSoundAlertBtn');
+
+    document.addEventListener('click', () => {
+      if (checkbox && checkbox.checked) ensureMessageAudioContext();
+    }, { once: true });
+
+    if (checkbox) {
+      checkbox.addEventListener('change', () => {
+        if (checkbox.checked) ensureMessageAudioContext();
+      });
+    }
+
+    if (testButton) {
+      testButton.addEventListener('click', () => {
+        ensureMessageAudioContext();
+        playMessageBeep(true);
+      });
+    }
+  }
+
+
+  function anunciarMensagemRecebida(from, text) {
+    const checkbox = document.getElementById('announceReceivedMessages');
+    const live = document.getElementById('receivedMessageAnnouncement');
+    if (!checkbox || !checkbox.checked || !live) return;
+    live.textContent = '';
+    const mensagem = (from ? from + ': ' : '') + text;
+    setTimeout(() => {
+      live.textContent = mensagem;
+      setTimeout(() => {
+        if (live.textContent === mensagem) live.textContent = '';
+      }, 5000);
+    }, 40);
+  }
+
+  function addMessage(from, text, anunciar = true, tocarAlerta = true) {
+    messages.unshift({ from, text });
+    messages = messages.slice(0, 30);
+    if ((from || '') !== 'Você') {
+      if (tocarAlerta) playMessageBeep();
+      if (anunciar) anunciarMensagemRecebida(from, text);
+    }
+    const box = document.getElementById('messagesBox');
+    const summary = document.getElementById('receiverMessagesSummary');
+    const receivedCount = messages.filter(item => (item.from || '') !== 'Você').length;
+    if (summary) summary.textContent = 'Mensagens recebidas (' + receivedCount + ')';
+    box.innerHTML = messages.length ? messages.map(item => `<div class="message-item"><div><strong>${item.from||'Audiodescritor(a)'}</strong></div><div>${item.text}</div></div>`).join('') : 'Nenhuma mensagem recebida ainda.';
+  }
+  function updateBadges() {
+    document.getElementById('eventBadge').textContent = 'Evento: ' + eventName;
+    document.getElementById('transmitterBadge').textContent = 'Audiodescritor(a): ' + transmitterName;
+    document.getElementById('roomBadge').textContent = 'Código da sala: ' + roomCode;
+  }
+  function persist() {
+    C.saveState('receiver', { roomCode, receiverName, transmitterName, eventName, step: document.getElementById('step-room').classList.contains('active') ? 'room' : 'form' });
+  }
+  function saveLastReceiverRoom(){
+    if(!roomCode) return;
+    C.saveState('last-receiver-room', { roomCode, receiverName });
+  }
+  function loadLastReceiverRoom(){
+    return C.loadState('last-receiver-room');
+  }
+  function notifyMessagesBlocked() {
+    addMessage('Audiodescritor(a)', 'Audiodescritor(a) está indisponível para mensagens nesse momento.');
+  }
+
+  function trySendListenerMessage(payload, localText) {
+    if (messagesBlocked) {
+      notifyMessagesBlocked();
+      return;
+    }
+    sendMessage(payload);
+    if (localText) addMessage('Você', localText);
+  }
+
+  async function sendMessage(payload) {
+    if (!room || !room.localParticipant) return false;
+    try {
+      await room.localParticipant.publishData(C.encodePayload(payload), { reliable: true });
+      return true;
+    } catch (e) {
+      addMessage('Sistema', 'Não foi possível enviar a mensagem agora.');
+      return false;
+    }
+  }
+  async function consultarLimiteAntesDeEntrar(){
+    try{
+      const r = await fetch(EVENTS_API_URL + '/public/salas/' + encodeURIComponent(roomCode) + '/limite-ouvintes');
+      const j = await r.json().catch(()=>({}));
+      if(!r.ok) return null;
+      return j;
+    }catch(e){
+      return null;
+    }
+  }
+
+
+  async function consultarControlePresenca(){
+    if(!roomCode) return null;
+    try{
+      const r = await fetch(EVENTS_API_URL + '/public/salas/' + encodeURIComponent(roomCode) + '/controle-presenca');
+      const j = await r.json().catch(()=>({}));
+      if(!r.ok) return null;
+      return j;
+    }catch(e){
+      return null;
+    }
+  }
+
+  function obterLocalizacaoAtual(){
+    return new Promise((resolve, reject) => {
+      if(!navigator.geolocation){
+        reject(new Error('Este navegador não oferece recurso de localização.'));
+        return;
+      }
+      navigator.geolocation.getCurrentPosition(
+        pos => resolve(pos),
+        err => {
+          let msg = 'Não foi possível obter a localização.';
+          if(err && err.code === 1) msg = 'Para entrar nesta transmissão, permita o acesso à localização do dispositivo.';
+          if(err && err.code === 2) msg = 'A localização do dispositivo não está disponível no momento.';
+          if(err && err.code === 3) msg = 'A localização demorou muito para responder. Tente novamente.';
+          reject(new Error(msg));
+        },
+        { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 }
+      );
+    });
+  }
+
+  function distanciaMetros(lat1, lon1, lat2, lon2){
+    const R = 6371000;
+    const toRad = d => d * Math.PI / 180;
+    const p1 = toRad(lat1), p2 = toRad(lat2);
+    const dp = toRad(lat2 - lat1);
+    const dl = toRad(lon2 - lon1);
+    const a = Math.sin(dp/2)**2 + Math.cos(p1)*Math.cos(p2)*Math.sin(dl/2)**2;
+    return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+  }
+
+  async function validarControlePresencaAntesDeEntrar(){
+    const cfg = await consultarControlePresenca();
+    if(!cfg || !cfg.exigir_gps_ouvintes){
+      C.setStatus('receiverGpsStatus', 'Controle de presença: não exigido para esta sala.', 'success');
+      return null;
+    }
+    if(!cfg.gps_configurado || cfg.latitude == null || cfg.longitude == null){
+      throw new Error('Esta transmissão exige presença no local, mas as coordenadas do evento não estão configuradas.');
+    }
+    C.setStatus('receiverGpsStatus', 'Controle de presença: solicitando localização do dispositivo.', 'warning');
+    const pos = await obterLocalizacaoAtual();
+    const latitude = pos.coords.latitude;
+    const longitude = pos.coords.longitude;
+    const accuracy = pos.coords.accuracy || 0;
+    const distancia = distanciaMetros(Number(cfg.latitude), Number(cfg.longitude), latitude, longitude);
+    const distanciaAjustada = Math.max(0, distancia - accuracy);
+    const precisaoMax = Number(cfg.gps_precisao_max_metros || 500);
+    const raio = Number(cfg.gps_raio_metros || 200);
+    if(accuracy && accuracy > precisaoMax){
+      throw new Error('A localização está imprecisa demais (' + Math.round(accuracy) + ' m). Tente novamente em local aberto ou mais próximo do evento.');
+    }
+    if(distanciaAjustada > raio){
+      throw new Error('A transmissão está restrita a ouvintes presentes no local do evento. Distância aproximada: ' + Math.round(distancia) + ' m.');
+    }
+    C.setStatus('receiverGpsStatus', 'Controle de presença: localização autorizada. Distância aproximada: ' + Math.round(distancia) + ' m.', 'success');
+    return { latitude, longitude, accuracy };
+  }
+
+  async function pedirTokenReceiverComGps(gps){
+    let url = C.tokenEndpoint + '?room=' + encodeURIComponent(roomCode) + '&identity=' + encodeURIComponent(listenerConnectionIdentity) + '&role=receiver';
+    if(gps){
+      url += '&lat=' + encodeURIComponent(gps.latitude);
+      url += '&lon=' + encodeURIComponent(gps.longitude);
+      url += '&accuracy=' + encodeURIComponent(gps.accuracy || 0);
+    }
+    const response = await fetch(url);
+    if(!response.ok){
+      let message = 'Falha ao obter token';
+      try { const data = await response.json(); if(data && data.error) message = data.error; } catch(e) {}
+      throw new Error(message);
+    }
+    return response.json();
+  }
+
+  async function consultarJanelaTransmissao(){
+    if(!roomCode) return null;
+    try{
+      const r = await fetch(EVENTS_API_URL + '/public/salas/' + encodeURIComponent(roomCode) + '/janela-transmissao');
+      const j = await r.json().catch(()=>({}));
+      if(!r.ok) throw new Error(j.error || 'Não foi possível consultar a janela de transmissão.');
+      return j;
+    }catch(e){
+      return null;
+    }
+  }
+
+  function atualizarStatusJanelaTransmissao(j){
+    if(!j || !j.configurado){
+      C.setPassiveStatus('receiverTimeStatus', 'Janela de transmissão: sem restrição de horário configurada.', 'warning');
+      return;
+    }
+    if(!j.permitido_permanecer || j.apos_encerramento){
+      C.setPassiveStatus('receiverTimeStatus', 'Janela de transmissão encerrada.', 'warning');
+      return;
+    }
+    if(j.antes_da_liberacao){
+      C.setPassiveStatus('receiverTimeStatus', j.mensagem || 'Transmissão ainda não liberada.', 'warning');
+      return;
+    }
+    const mins = Number(j.minutos_restantes || 0);
+    C.setPassiveStatus('receiverTimeStatus', 'Restam ' + mins + ' minuto(s) para o encerramento da transmissão.', mins <= 5 ? 'warning' : 'success');
+  }
+
+  async function validarJanelaTransmissaoAntesDeEntrar(){
+    const j = await consultarJanelaTransmissao();
+    if(!j) return;
+    atualizarStatusJanelaTransmissao(j);
+    if(j.configurado && !j.permitido_entrar){
+      throw new Error(j.mensagem || 'A transmissão não está liberada neste horário.');
+    }
+  }
+
+  function pararMonitoramentoJanelaTransmissao(){
+    if(transmissionWindowTimer){
+      clearInterval(transmissionWindowTimer);
+      transmissionWindowTimer = null;
+    }
+  }
+
+  async function iniciarMonitoramentoJanelaTransmissao(){
+    pararMonitoramentoJanelaTransmissao();
+    const verificar = async () => {
+      if(!activeSession) return;
+      const j = await consultarJanelaTransmissao();
+      if(!j) return;
+      atualizarStatusJanelaTransmissao(j);
+      if(j.configurado && !j.permitido_permanecer){
+        pararMonitoramentoJanelaTransmissao();
+        C.setStatus('receiverStatus2', 'Status: transmissão encerrada pelo término do tempo autorizado. Preparando a avaliação final.', 'warning');
+        activeSession=false;
+        try { if(room) room.disconnect(); } catch(e) {}
+        room=null;
+        await prepararAvaliacaoAposEncerramentoAutomatico();
+      }
+    };
+    await verificar();
+    transmissionWindowTimer = setInterval(verificar, 30000);
+  }
+
+  async function connectRoom(reconnect=false) {
+    if (connectionInProgress) {
+      C.setStatus('receiverStatus', 'Status: a entrada na sala já está sendo processada. Aguarde alguns segundos.', 'warning');
+      return;
+    }
+
+    connectionInProgress = true;
+    const joinButton = document.getElementById('joinBtn');
+    if (joinButton) joinButton.disabled = true;
+
+    try {
+          if (!reconnect) { resetMessages(); messagesBlocked = false; }
+          LK = await C.carregarLiveKit();
+          await consultarLimiteAntesDeEntrar();
+          await validarJanelaTransmissaoAntesDeEntrar();
+          const gpsEntrada = await validarControlePresencaAntesDeEntrar();
+          const tokenData = await pedirTokenReceiverComGps(gpsEntrada);
+          if (tokenData.room) roomCode = tokenData.room;
+          if (tokenData.evento && (!eventName || eventName === 'Evento ao vivo')) eventName = tokenData.evento;
+          if (room) { room.disconnect(); room = null; }
+          room = C.criarRoom(LK);
+          room.on('trackSubscribed', async (track) => {
+            if (track.kind === 'audio') {
+              const attached = track.attach();
+              if (attached.srcObject) audioEl.srcObject = attached.srcObject;
+              else if (attached.src) audioEl.src = attached.src;
+              audioEl.muted = false;
+              audioEl.volume = 1;
+              try {
+                if (typeof room.startAudio === 'function') {
+                  try { await room.startAudio(); } catch (e) {}
+                }
+                await audioEl.play();
+                document.getElementById('resumeAudioBtn').classList.remove('visible');
+                C.setStatus('receiverStatus2', 'Status: conectado e ouvindo automaticamente.', 'success');
+              } catch (e) {
+                document.getElementById('resumeAudioBtn').classList.add('visible');
+                C.setStatus('receiverStatus2', 'Status: áudio chegou, mas o navegador bloqueou a reprodução automática. Toque em Retomar áudio.', 'warning');
+              }
+            }
+          });
+          room.on('dataReceived', (payload, participant) => {
+            const msg = C.decodePayload(payload); if (!msg) return;
+            if (msg.type === 'listener-limit-exceeded') {
+              C.setStatus('receiverStatus2', 'Status: a sala atingiu o número máximo de ouvintes permitido para este evento.', 'warning');
+              C.setStatus('receiverStatus', 'Status: entrada não permitida. Limite de ouvintes atingido.', 'warning');
+              addMessage('Sistema', msg.mensagem || 'A sala atingiu o número máximo de ouvintes permitido para este evento.');
+              try { pararMonitoramentoJanelaTransmissao();
+          if (room) room.disconnect(); } catch(e) {}
+              room = null;
+              activeSession = false;
+              C.switchStep('step-form');
+              return;
+            }
+            if (msg.type === 'transmission-ended') {
+              activeSession=false;
+              finalEvaluationFormOpen=false;
+              C.setStatus('receiverStatus2','Status: transmissão encerrada. Preparando a avaliação final.','warning');
+              window.setTimeout(()=>aguardarAvaliacaoFinal(),250);
+              return;
+            }
+            if (msg.type === 'transmitter-info') {
+              transmitterName = msg.transmitterName || transmitterName;
+              eventName = msg.eventName || eventName;
+              updateBadges(); persist();
+            }
+            if (msg.type === 'receiver-identification-request') {
+              sendMessage({ type:'receiver-hello', name: receiverName, ouvinte_id: listenerId, refresh:true });
+              return;
+            }
+            if (msg.type === 'messages-blocked-state') {
+              messagesBlocked = !!msg.blocked;
+              addMessage('Audiodescritor(a)', msg.text || (messagesBlocked ? 'Audiodescritor(a) está indisponível para mensagens nesse momento.' : 'Audiodescritor(a) disponível para mensagens.'));
+            }
+            if (msg.type === 'request-feedback') addMessage('Audiodescritor(a)', msg.text || 'Como está o áudio?','mensagem');
+            if (msg.type === 'ad-evaluation-request' && msg.pedidoId !== lastSubmittedADEvaluationRequestId && (!currentADEvaluationRequest || currentADEvaluationRequest.id !== msg.pedidoId)) mostrarPedidoAvaliacaoAD(msg.pedidoId,msg.expiresAt,msg.text);
+            if (msg.type === 'help-response') addMessage('Audiodescritor(a)', msg.text || 'Resposta sobre o pedido de ajuda.');
+          });
+          room.on('reconnected', async () => {
+            C.setStatus('receiverStatus2', 'Status: reconectado à sala com sucesso.', 'success');
+            if (typeof room.startAudio === 'function') {
+              try { await room.startAudio(); } catch (e) {}
+            }
+            sendMessage({ type:'receiver-hello', name: receiverName, ouvinte_id: listenerId });
+          });
+          room.on('disconnected', () => { pararMonitoramentoJanelaTransmissao(); clearInterval(participationTimer); registrarSaida(); C.setStatus('receiverStatus2', 'Status: conexão encerrada.', 'warning'); });
+          await room.connect(C.livekitUrl, tokenData.token);
+          if (typeof room.startAudio === 'function') {
+            try { await room.startAudio(); } catch (e) {}
+          }
+          activeSession = true;
+          finalEvaluationFormOpen=false;
+          pararAnuncioRepetidoAvaliacaoFinal();
+          definirModoAvaliacaoFinal(false);
+          const anuncioFinal=document.getElementById('evaluationAnnouncement');
+          if(anuncioFinal) anuncioFinal.setAttribute('aria-live','polite');
+          document.getElementById('evaluationPanel').hidden=true;
+          document.getElementById('evaluationForm').hidden=true;
+          document.getElementById('openEvaluationBtn').hidden=false;
+          document.getElementById('dismissEvaluationBtn').hidden=false;
+          await registrarParticipacao();
+          await carregarConfiguracaoAvaliacaoInstantanea();
+          clearInterval(evaluationTimer); evaluationTimer=setInterval(()=>{consultarAvaliacao();consultarPedidoAvaliacaoAD();},5000); await consultarPedidoAvaliacaoAD();
+          await iniciarMonitoramentoJanelaTransmissao();
+          C.switchStep('step-room');
+          updateBadges();
+          C.setStatus('receiverStatus', reconnect ? 'Status: sala restaurada e reconectada.' : 'Status: entrada realizada com sucesso.', 'success');
+          C.setStatus('receiverStatus2', 'Status: conectado. Aguardando ou recebendo o áudio do audiodescritor.', 'success');
+          sendMessage({ type:'receiver-hello', name: receiverName, ouvinte_id: listenerId });
+          persist();
+          saveLastReceiverRoom();
+    } catch (error) {
+      try { if (room) room.disconnect(); } catch (e) {}
+      room = null;
+      activeSession = false;
+      throw error;
+    } finally {
+      connectionInProgress = false;
+      if (joinButton) joinButton.disabled = false;
+    }
+  }
+
+  document.getElementById('joinBtn').addEventListener('click', async () => {
+    try {
+      roomCode = C.normalizarSala(C.readValue('roomCode'));
+      if (!roomCode) {
+        C.setStatus('receiverStatus', 'Status: informe o código da sala.', 'warning');
+        document.getElementById('roomCode').focus();
+        return;
+      }
+      receiverName = C.readValue('receiverName') || gerarNomeOuvintePadrao();
+      C.writeValue('receiverName', receiverName);
+      await connectRoom(false);
+    } catch (error) {
+      C.setStatus('receiverStatus', 'Status: erro ao entrar. ' + (error && error.message ? error.message : 'Falha desconhecida.'), 'warning');
+      C.setStatus('diagnosticBox', '' + (error && error.message ? error.message : 'Falha desconhecida.'), 'warning');
+    }
+  });
+  document.getElementById('resumeLastRoomBtn').addEventListener('click', async () => {
+    try {
+      const last = loadLastReceiverRoom();
+      if (!last || !last.roomCode) {
+        C.setStatus('receiverStatus', 'Status: nenhuma sala anterior foi encontrada neste navegador.', 'warning');
+        return;
+      }
+      roomCode = C.normalizarSala(last.roomCode);
+      receiverName = String(last.receiverName || '').trim() || gerarNomeOuvintePadrao();
+      C.writeValue('receiverName', receiverName);
+      C.writeValue('roomCode', roomCode);
+      C.setStatus('receiverStatus', 'Status: retomando a última sala. Aguarde alguns segundos.', 'warning');
+      await connectRoom(true);
+    } catch (error) {
+      C.setStatus('receiverStatus', 'Status: erro ao retomar a última sala. ' + (error && error.message ? error.message : 'Falha desconhecida.'), 'warning');
+      C.setStatus('diagnosticBox', '' + (error && error.message ? error.message : 'Falha ao retomar a sala.'), 'warning');
+    }
+  });
+  document.getElementById('feedbackNormalBtn').addEventListener('click', () => { trySendListenerMessage({ type:'feedback', text:'Áudio normal.' }, 'Mensagem enviada: áudio normal.'); });
+  document.getElementById('feedbackLowBtn').addEventListener('click', () => { trySendListenerMessage({ type:'feedback', text:'Áudio baixo.' }, 'Mensagem enviada: áudio baixo.'); });
+  document.getElementById('feedbackFailBtn').addEventListener('click', () => { trySendListenerMessage({ type:'feedback', text:'Áudio falhando.' }, 'Mensagem enviada: áudio falhando.'); });
+  document.getElementById('helpBtn').addEventListener('click', () => { trySendListenerMessage({ type:'help-request', text:'Preciso de auxílio presencial.' }, 'Mensagem enviada: preciso de auxílio presencial.'); });
+  document.getElementById('feedbackNoAudioBtn').addEventListener('click', () => { trySendListenerMessage({ type:'feedback', text:'Sem áudio.' }, 'Mensagem enviada: sem áudio.'); });
+
+  document.getElementById('resumeAudioBtn').addEventListener('click', async () => {
+    try {
+      if (room && typeof room.startAudio === 'function') {
+        try { await room.startAudio(); } catch (e) {}
+      }
+      await audioEl.play();
+      document.getElementById('resumeAudioBtn').classList.remove('visible');
+      C.setStatus('receiverStatus2', 'Status: áudio retomado com sucesso.', 'success');
+    } catch (e) {
+      C.setStatus('receiverStatus2', 'Status: não foi possível retomar o áudio ainda.', 'warning');
+    }
+  });
+
+  document.getElementById('leaveBtn').addEventListener('click', () => {
+    const ok = window.confirm('Deseja sair da sala agora?');
+    if (!ok) return;
+    pararMonitoramentoJanelaTransmissao();
+    if (room) room.disconnect();
+    room = null;
+    activeSession = false; messagesBlocked = false;
+    resetMessages();
+    audioEl.pause(); audioEl.removeAttribute('src'); audioEl.srcObject = null;
+    C.clearState('receiver');
+    C.switchStep('step-form');
+    C.setStatus('receiverStatus', 'Status: saída da sala.', 'warning');
+  });
+
+  document.getElementById('openADEvaluationBtn').addEventListener('click',()=>{if(!avaliacaoInstantaneaHabilitada)return;document.getElementById('adEvaluationPanel').hidden=false;document.getElementById('adEvaluationScore').focus();});
+  document.getElementById('adEvaluationScore').addEventListener('change',()=>{document.getElementById('adEvaluationCommentLabel').textContent=document.getElementById('adEvaluationScore').value==='5'?'Fique à vontade para fazer um elogio.':'Fique à vontade para dizer por que não deu todas as estrelas.';});
+  document.getElementById('adEvaluationForm').addEventListener('submit',async(e)=>{e.preventDefault();if(!avaliacaoInstantaneaHabilitada||!currentADEvaluationRequest)return;const payload={pedido_id:currentADEvaluationRequest.id,ouvinte_id:listenerId,nome_ouvinte:receiverName,nota:Number(document.getElementById('adEvaluationScore').value),comentario:document.getElementById('adEvaluationComment').value};try{const resp=await fetch(EVENTS_API_URL+'/public/salas/'+encodeURIComponent(roomCode)+'/avaliacao-instantanea',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});const j=await resp.json();if(!resp.ok)throw new Error(j.error);C.setStatus('adEvaluationStatus','Avaliação enviada ao audiodescritor.','success');const notaEnviada=payload.nota;const comentarioEnviado=(payload.comentario||'').trim();const textoAvaliacaoEnviada='Avaliação enviada: '+notaEnviada+' de 5 estrelas'+(comentarioEnviado?' - '+comentarioEnviado:'.');addMessage('Sistema',textoAvaliacaoEnviada,false,false);document.getElementById('openADEvaluationBtn').disabled=true;document.getElementById('adEvaluationPanel').hidden=true;document.getElementById('adEvaluationForm').querySelector('button[type=submit]').disabled=true;lastSubmittedADEvaluationRequestId=currentADEvaluationRequest.id;currentADEvaluationRequest=null;}catch(err){C.setStatus('adEvaluationStatus',err.message||'Não foi possível enviar.','warning');}});
+  document.getElementById('openEvaluationBtn').addEventListener('click',()=>{
+    finalEvaluationFormOpen=true;
+    pararAnuncioRepetidoAvaliacaoFinal();
+    const anuncio=document.getElementById('evaluationAnnouncement');
+    if(anuncio){anuncio.textContent='';anuncio.setAttribute('aria-live','off');}
+    document.getElementById('openEvaluationBtn').hidden=true;
+    document.getElementById('dismissEvaluationBtn').hidden=true;
+    document.getElementById('evaluationForm').hidden=false;
+    document.getElementById('evaluationGeneral').focus();
+  });
+  document.getElementById('dismissEvaluationBtn').addEventListener('click',()=>{const panel=document.getElementById('evaluationPanel');const expiraEm=panel?.dataset.expiraEm||'';registrarDispensaAvaliacao(expiraEm);encerrarCicloAvaliacaoFinal('Status: avaliação dispensada. De volta à entrada da sala.');});
+  document.getElementById('evaluationForm').addEventListener('submit',async(e)=>{e.preventDefault();const enviar=e.currentTarget.querySelector('button[type=submit]');if(enviar)enviar.disabled=true;const payload={ouvinte_id:listenerId};
+    if(itensAvaliacaoFinal.avaliacao_geral?.exibir!==false) payload.avaliacao_geral=evaluationGeneral.value;
+    if(itensAvaliacaoFinal.qualidade_audiodescricao?.exibir!==false) payload.qualidade_audiodescricao=evaluationAD.value;
+    if(itensAvaliacaoFinal.qualidade_audio?.exibir!==false) payload.qualidade_audio=evaluationAudio.value;
+    if(itensAvaliacaoFinal.autonomia?.exibir!==false) payload.autonomia=evaluationAutonomy.value;
+    if(itensAvaliacaoFinal.recomendacao?.exibir!==false) payload.recomendacao=evaluationRecommendation.value;
+    if(itensAvaliacaoFinal.comentario?.exibir!==false) payload.comentario=evaluationComment.value;try{const r=await fetch(EVENTS_API_URL+'/public/salas/'+encodeURIComponent(roomCode)+'/avaliacao',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});const j=await r.json();if(!r.ok)throw new Error(j.error);C.setStatus('evaluationStatus','Avaliação enviada. Obrigado por ajudar a melhorar o Audesc.','success');window.setTimeout(()=>encerrarCicloAvaliacaoFinal('Status: avaliação enviada com sucesso. De volta à entrada da sala.'),1200);}catch(err){if(enviar)enviar.disabled=false;C.setStatus('evaluationStatus',err.message||'Não foi possível enviar.','warning');}});
+  window.addEventListener('beforeunload',registrarSaida);
+  setupSoundAlertControls();
+
+  const incomingRoom = C.obterSalaDaUrl();
+  setupSoundAlertControls();
+  carregarConfiguracaoAvaliacaoInstantanea();
+
+  const saved = C.loadState('receiver');
+  const lastReceiverRoomForForm = loadLastReceiverRoom();
+  if (incomingRoom) C.writeValue('roomCode', incomingRoom);
+  else if ((!saved || saved.step !== 'room') && lastReceiverRoomForForm && lastReceiverRoomForForm.roomCode) {
+    C.writeValue('receiverName', lastReceiverRoomForForm.receiverName || '');
+    C.writeValue('roomCode', lastReceiverRoomForForm.roomCode);
+  }
+  if (saved) {
+    roomCode = incomingRoom || saved.roomCode || '';
+    receiverName = saved.receiverName || '';
+    transmitterName = saved.transmitterName || transmitterName;
+    eventName = saved.eventName || eventName;
+    C.writeValue('roomCode', roomCode);
+    C.writeValue('receiverName', receiverName);
+    updateBadges();
+    if (saved.step === 'room' && roomCode && receiverName) {
+      C.setStatus('receiverStatus', 'Status: restaurando a conexão anterior. Aguarde alguns segundos.', 'warning');
+      connectRoom(true).catch(error => {
+        C.setStatus('receiverStatus', 'Status: não foi possível restaurar a conexão anterior. Você pode tentar entrar novamente.', 'warning');
+        C.setStatus('diagnosticBox', '' + (error && error.message ? error.message : 'Falha ao restaurar a sala.'), 'warning');
+      });
+    }
+  }
+})();
+</script>
+<script src="../data/audesc-guias.js?v=1"></script>
+</body>
+</html>
