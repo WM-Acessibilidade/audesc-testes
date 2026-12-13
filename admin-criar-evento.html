@@ -334,6 +334,7 @@ async function geocodeEndereco(q){
  try{return await geocodeViaBackend(q, contexto);}catch(e){return await geocodeNominatimLocal(q, contexto);}
 }
 function preencherCoordenadas(lat, lon){
+ if(!coordenadaLocalValida(lat,-90,90)||!coordenadaLocalValida(lon,-180,180))throw new Error('Latitude e longitude ausentes ou inválidas.');
  document.getElementById('latitude').value=Number(lat).toFixed(6);
  document.getElementById('longitude').value=Number(lon).toFixed(6);
 }
@@ -388,13 +389,22 @@ async function buscarSugestoesLocal(q){
  };
  return Array.isArray(j.resultados)?j.resultados:[];
 }
+function coordenadaLocalValida(v,min,max){
+ if(v===null||v===undefined||(typeof v!=='number'&&typeof v!=='string')||String(v).trim()==='')return false;
+ const n=Number(v);return Number.isFinite(n)&&n>=min&&n<=max;
+}
 async function completarDetalhesLocal(item){
- if(!item?.precisa_detalhes)return item;
- const params=new URLSearchParams({place_id:item.place_id||item.id||''});
- const r=await fetch(API_URL+'/geocode/detalhes?'+params.toString());
- const j=await r.json().catch(()=>({}));
- if(!r.ok)throw new Error(j.error||'Não foi possível obter os detalhes do local.');
- return j.resultado||item;
+ const pid=item?.place_id||item?.google_place_id||item?.id||'';
+ let resultado=item||{};
+ if(pid){
+  const r=await fetch(API_URL+'/geocode/detalhes?'+new URLSearchParams({place_id:pid}).toString());
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok||!j.resultado)throw new Error(j.error||'Não foi possível obter as coordenadas do local selecionado.');
+  resultado={...resultado,...j.resultado};
+ }
+ const lat=resultado.latitude??resultado.lat,lon=resultado.longitude??resultado.lng??resultado.lon;
+ if(!coordenadaLocalValida(lat,-90,90)||!coordenadaLocalValida(lon,-180,180))throw new Error('O local foi selecionado, mas não retornou latitude e longitude válidas. Use Buscar coordenadas pelo endereço.');
+ return {...resultado,lat:Number(lat),lon:Number(lon)};
 }
 async function registrarLocalSelecionado(item){
  try{
@@ -431,6 +441,7 @@ function renderizarSugestoesLocal(lista){
    try{
     const ctx=contextoBuscaEndereco();
     setLocalizacaoStatus('Carregando detalhes do local...','');
+    document.getElementById('latitude').value='';document.getElementById('longitude').value='';
     const selecionado=await completarDetalhesLocal(item);
     input.value=textoCompletoLocal(selecionado);
     preencherCoordenadas(selecionado.lat,selecionado.lon);guardarLocalCadastro(selecionado);
