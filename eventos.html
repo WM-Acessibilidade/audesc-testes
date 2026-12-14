@@ -79,7 +79,13 @@ function esc(s){return String(s||'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&l
 function fmt(v,e){if(!v)return '';try{return new Date(v).toLocaleString('pt-BR',{timeZone:e?.timezone||undefined})}catch{return new Date(v).toLocaleString('pt-BR')}}
 function indicacaoFuso(e){if(String(e?.abrangencia_divulgacao||'').toLowerCase()!=='internacional')return '';const pais=String(e?.pais||'').trim();const tz=String(e?.timezone||'').trim();return pais?`Horário local de ${pais}${tz?' ('+tz+')':''}`:(tz?`Fuso horário: ${tz}`:'Horário local do país do evento')}
 function isLive(e){if(!e.data_evento||!e.duracao_horas)return false;const st=new Date(e.data_evento).getTime(),end=st+Number(e.duracao_horas)*3600000,now=Date.now();return now>=st&&now<=end}
-function isPast(e){if(!e.data_evento||!e.duracao_horas)return false;return Date.now()>new Date(e.data_evento).getTime()+Number(e.duracao_horas)*3600000}
+function isPast(e){
+ if(!e.data_evento)return false;
+ const inicio=new Date(e.data_evento).getTime(),duracao=Number(e.duracao_horas);
+ // Sem duração válida, a data de início determina quando o evento passa a ser anterior.
+ const fim=inicio+(Number.isFinite(duracao)&&duracao>0?duracao*3600000:0);
+ return Date.now()>fim;
+}
 function estadoAtual(){
  return {
   pais:document.getElementById('paisFiltro').value||'',
