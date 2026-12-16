@@ -133,6 +133,11 @@
 
         <hr aria-hidden="true">
         <h3>Fontes de áudio</h3>
+        <label class="field">
+          <span><input id="lowLatencyEnabled" type="checkbox" aria-describedby="lowLatencyHint"> Ativar baixa latência do microfone</span>
+        </label>
+        <p class="hint" id="lowLatencyHint">Use se perceber muito atraso. Solicita menor atraso na captura do microfone, quando o navegador permitir. Não garante redução do atraso total. Não se aplica ao áudio do computador.</p>
+        <div id="lowLatencyStatus" class="status" role="status" aria-live="polite" aria-atomic="true">Baixa latência desativada.</div>
         <fieldset class="field">
           <legend>Modo de transmissão de áudio</legend>
           <label><input type="radio" name="audioSourceMode" value="microphone" checked> Apenas microfone</label><br>
@@ -613,7 +618,9 @@
     if (mode === 'computer') return null;
     const select = document.getElementById('microphoneSelect');
     const deviceId = select && select.value ? select.value : '';
-    const constraints = { audio: deviceId ? { deviceId: { exact: deviceId } } : true };
+    const audio = deviceId ? { deviceId: { exact: deviceId } } : {};
+    if (document.getElementById('lowLatencyEnabled').checked && supportsLowLatency()) audio.latency = { ideal: 0.01 };
+    const constraints = { audio: Object.keys(audio).length ? audio : true };
     return navigator.mediaDevices.getUserMedia(constraints);
   }
 
@@ -817,7 +824,38 @@
     announceAudio(text);
   }
 
+  function supportsLowLatency() {
+    return !!(navigator.mediaDevices && navigator.mediaDevices.getSupportedConstraints && navigator.mediaDevices.getSupportedConstraints().latency);
+  }
+
+  async function applyLowLatencyPreference() {
+    const control = document.getElementById('lowLatencyEnabled');
+    const enabled = control.checked;
+    control.disabled = true;
+    try {
+      if (enabled && !supportsLowLatency()) throw new Error('Este navegador não oferece o ajuste de baixa latência do microfone.');
+      const tracks = micStream ? micStream.getAudioTracks().filter(track => track.readyState === 'live') : [];
+      for (const track of tracks) {
+        const constraints = { ...track.getConstraints() };
+        if (enabled) constraints.latency = { ideal: 0.01 };
+        else delete constraints.latency;
+        await track.applyConstraints(constraints);
+      }
+      C.setStatus('lowLatencyStatus', enabled
+        ? 'Baixa latência solicitada ao navegador. A redução do atraso depende do dispositivo e deve ser comparada pela escuta.'
+        : 'Baixa latência desativada. Captura com ajuste padrão do navegador.');
+    } catch (error) {
+      control.checked = !enabled;
+      C.setStatus('lowLatencyStatus', 'Não foi possível alterar a baixa latência. ' + error.message, 'warning');
+    } finally {
+      control.disabled = false;
+    }
+  }
+
   function setupAudioSourceControls() {
+    const lowLatencyControl = document.getElementById('lowLatencyEnabled');
+    if (lowLatencyControl) lowLatencyControl.addEventListener('change', applyLowLatencyPreference);
+
     document.querySelectorAll('input[name="audioSourceMode"]').forEach(radio => {
       radio.addEventListener('change', async () => {
         updateAudioSettingsVisibility();
