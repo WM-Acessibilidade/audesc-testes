@@ -37,7 +37,11 @@
     async function startLanguage(lang) {
       if (!enabled || !allowed.includes(lang) || channels.has(lang) || !room) return;
       const s = get(), currentRoom = room, version = generation;
-      if (!s.localTrack?.mediaStreamTrack || s.localTrack.isMuted) return tell('Ative o microfone para iniciar a tradução.');
+      const mediaTrack = s.localTrack?.mediaStreamTrack || s.localTrack;
+      if (!mediaTrack || mediaTrack.readyState === 'ended' || mediaTrack.enabled === false || s.localTrack?.isMuted) {
+        const reason='Ative o microfone para iniciar a tradução.';
+        tell(reason); sender(room,{type:'translation-stopped',language:lang,reason}); return;
+      }
       const ch = {closed: false, started: Date.now(), playing: new Set()}; channels.set(lang, ch);
       try {
         context ||= new (window.AudioContext || window.webkitAudioContext)();
@@ -69,7 +73,7 @@
             if (ch.closed) return;
             if (data.setupComplete) {
               clearTimeout(ch.setupTimer);
-              ch.input = context.createMediaStreamSource(new MediaStream([s.localTrack.mediaStreamTrack]));
+              ch.input = context.createMediaStreamSource(new MediaStream([mediaTrack]));
               // ScriptProcessor mantém compatibilidade com Safari; processa somente o áudio original.
               ch.processor = context.createScriptProcessor(4096, 1, 1);
               ch.silent = context.createGain(); ch.silent.gain.value = 0;
@@ -85,7 +89,7 @@
                 ch.position = pos - samples.length;
                 while (pending.length >= 1600) {
                   const pcm = new ArrayBuffer(3200), view = new DataView(pcm);
-                  pending.splice(0,1600).forEach((v,i) => view.setInt16(i*2, s.localTrack.isMuted ? 0 : v, true));
+                  pending.splice(0,1600).forEach((v,i) => view.setInt16(i*2, (s.localTrack?.isMuted || mediaTrack.enabled === false) ? 0 : v, true));
                   let binary = ''; for (const byte of new Uint8Array(pcm)) binary += String.fromCharCode(byte);
                   ch.ws.send(JSON.stringify({realtimeInput: {audio: {data: btoa(binary), mimeType: 'audio/pcm;rate=16000'}}}));
                 }
@@ -105,6 +109,7 @@
               const source = context.createBufferSource(); source.buffer=buffer; source.connect(ch.output);
               ch.playing.add(source); source.onended=()=>{ch.playing.delete(source);source.disconnect();};
               source.start(ch.next); ch.next += buffer.duration;
+              if(!ch.audioReady){ch.audioReady=true;sender(room,{type:'translation-audio-ready',language:lang});}
             }
           } catch (e) { stopLanguage(lang, 'Falha no áudio traduzido.'); }
         };
@@ -145,7 +150,8 @@
         r.on('dataReceived',(payload,p)=>{if(!p || !r.remoteParticipants.has(p.identity))return;
           const m=C.decodePayload(payload); if(m?.type==='receiver-hello'){state();return;}
           if(m?.type==='translation-demand'){if(m.language==='original') demand.delete(p.identity);
-            else if(enabled&&allowed.includes(m.language)) demand.set(p.identity,m.language);reconcile();}
+            else if(enabled&&allowed.includes(m.language)) demand.set(p.identity,m.language);reconcile();
+            if(channels.get(m.language)?.audioReady) sender(room,{type:'translation-audio-ready',language:m.language},[p.identity]);}
         });
         r.on('disconnected',()=>{if(room===r)this.stop();}); state();
       },
@@ -157,20 +163,29 @@
     };
   }
   function receiver(get) {
-    let room=null, publisher=null, language='original', tracks=new Map();
+    let room=null, publisher=null, language='original', tracks=new Map(), ready=new Set(), waitingTimer=null;
     const panel=document.getElementById('translationReceiverPanel'), select=document.getElementById('translationLanguage');
     const status=document.getElementById('translationReceiverStatus'), audio=document.getElementById('remoteAudio');
     function play() {
       audio.pause();audio.srcObject=null;audio.removeAttribute('src');
-      const track=tracks.get(language);
+      const translated=language!=='original' && ready.has(language) && tracks.has(language);
+      const track=tracks.get(translated?language:'original');
       if(!track) {status.textContent=language==='original'?'Aguardando áudio original.':'Aguardando início da tradução.';return;}
       audio.srcObject=new MediaStream([track.mediaStreamTrack]);audio.muted=false;
       audio.play().catch(()=>{status.textContent='Toque em Retomar áudio para ouvir o idioma selecionado.';document.getElementById('resumeAudioBtn').classList.add('visible');});
     }
-    function choose() {language=select.value;play();sender(room,{type:'translation-demand',language});}
+    function cancelWait(){clearTimeout(waitingTimer);waitingTimer=null;}
+    function originalWithWarning(message){cancelWait();language='original';select.value='original';play();sender(room,{type:'translation-demand',language});status.textContent=message;}
+    function choose() {
+      cancelWait();language=select.value;play();sender(room,{type:'translation-demand',language});
+      if(language!=='original' && !(ready.has(language)&&tracks.has(language))){
+        status.textContent='Preparando tradução para '+names[language]+'. Mantendo o áudio original até chegar o áudio traduzido.';
+        waitingTimer=setTimeout(()=>originalWithWarning('A tradução não entregou áudio em 30 segundos. Áudio original selecionado. Tente novamente após verificar o transmissor.'),30000);
+      }else status.textContent=language==='original'?'Áudio original selecionado.':names[language]+' — tradução automática selecionada.';
+    }
     select.addEventListener('change',choose);
     return {
-      bind(r) {room=r;publisher=null;tracks=new Map();language='original';select.value='original';panel.hidden=true;
+      bind(r) {cancelWait();room=r;publisher=null;tracks=new Map();ready=new Set();language='original';select.value='original';panel.hidden=true;
         r.on('dataReceived',(payload,p)=>{
           if(!p?.permissions?.canPublish || (publisher && p.identity!==publisher))return;
           const m=C.decodePayload(payload);if(!m)return;
@@ -178,15 +193,16 @@
             publisher=p.identity;
             const langs=Array.isArray(m.languages)?m.languages.filter(l=>names[l]):[];
             select.replaceChildren(new Option('Português — áudio original','original'),...langs.map(l=>new Option(names[l]+' — tradução automática',l)));
-            if(!langs.includes(language)) {language='original';select.value='original';play();}
+            if(!langs.includes(language)) {cancelWait();language='original';select.value='original';play();}
             else select.value=language;
             panel.hidden=!langs.length;
             status.textContent=langs.length?'Tradução automática disponível. Pode haver atraso e erros.':'Tradução desativada. Áudio original selecionado.';
             if(langs.length) sender(room,{type:'translation-demand',language});
           }
-          if(m.type==='translation-stopped' && language===m.language){language='original';select.value='original';play();sender(room,{type:'translation-demand',language});status.textContent='Tradução interrompida. Áudio original selecionado. '+(m.reason||'');}
+          if(m.type==='translation-audio-ready' && names[m.language]){ready.add(m.language);if(language===m.language && tracks.has(language)){cancelWait();play();status.textContent=names[language]+' — tradução automática em reprodução.';}}
+          if(m.type==='translation-stopped'){ready.delete(m.language);if(language===m.language)originalWithWarning('Tradução interrompida. Áudio original selecionado. '+(m.reason||''));}
         });
-        r.on('trackUnsubscribed',(track,pub)=>{const lang=pub.trackName?.startsWith(PREFIX)?pub.trackName.slice(PREFIX.length):'original';if(tracks.get(lang)===track){tracks.delete(lang);if(language===lang)play();}});
+        r.on('trackUnsubscribed',(track,pub)=>{const lang=pub.trackName?.startsWith(PREFIX)?pub.trackName.slice(PREFIX.length):'original';if(tracks.get(lang)===track){tracks.delete(lang);ready.delete(lang);if(language===lang)originalWithWarning('Canal traduzido desconectado. Áudio original selecionado.');}});
         r.on('disconnected',()=>{if(room===r)this.stop();});
       },
       accept(track,pub,p) {
@@ -194,9 +210,9 @@
         if(!p?.permissions?.canPublish || (publisher && p.identity!==publisher))return true;
         const lang=pub.trackName?.startsWith(PREFIX)?pub.trackName.slice(PREFIX.length):'original';
         if(lang!=='original'&&!names[lang])return true;
-        tracks.set(lang,track);if(lang===language)play();return true;
+        tracks.set(lang,track);if(lang===language || lang==='original'){play();if(lang===language&&ready.has(lang)){cancelWait();status.textContent=names[lang]+' — tradução automática em reprodução.';}}return true;
       },
-      stop(){room=null;publisher=null;tracks.clear();language='original';select.value='original';panel.hidden=true;audio.pause();audio.srcObject=null;audio.removeAttribute('src');}
+      stop(){cancelWait();room=null;publisher=null;tracks.clear();ready.clear();language='original';select.value='original';panel.hidden=true;audio.pause();audio.srcObject=null;audio.removeAttribute('src');}
     };
   }
   window.AudescTranslationPilot={transmitter,receiver};
