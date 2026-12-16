@@ -260,7 +260,34 @@
     finalEvaluationAnnouncementTimer=setInterval(anunciar,10000);
   }
 
+  function desconectarReceptorAposEncerramento(){
+    activeSession=false;
+    pararMonitoramentoJanelaTransmissao();
+    clearInterval(participationTimer); participationTimer=null;
+    ocultarAvaliacaoInstantanea();
+    C.clearState('receiver');
+    const salaEncerrada=room;
+    room=null;
+    if(salaEncerrada){
+      try{
+        salaEncerrada.remoteParticipants.forEach(participante=>{
+          participante.trackPublications.forEach(publicacao=>{
+            if(publicacao.track) publicacao.track.detach().forEach(elemento=>{
+              elemento.pause(); elemento.srcObject=null; elemento.removeAttribute('src');
+            });
+          });
+        });
+      }catch(e){}
+      try{ Promise.resolve(salaEncerrada.disconnect()).catch(()=>{}); }catch(e){}
+    }
+    audioEl.pause();
+    audioEl.srcObject=null;
+    audioEl.removeAttribute('src');
+    document.getElementById('resumeAudioBtn').classList.remove('visible');
+  }
+
   function encerrarCicloAvaliacaoFinal(mensagem){
+    desconectarReceptorAposEncerramento();
     finalEvaluationFormOpen=false;
     pararAnuncioRepetidoAvaliacaoFinal();
     definirModoAvaliacaoFinal(false);
@@ -685,9 +712,7 @@
       if(j.configurado && !j.permitido_permanecer){
         pararMonitoramentoJanelaTransmissao();
         C.setStatus('receiverStatus2', 'Status: transmissão encerrada pelo término do tempo autorizado. Preparando a avaliação final.', 'warning');
-        activeSession=false;
-        try { if(room) room.disconnect(); } catch(e) {}
-        room=null;
+        desconectarReceptorAposEncerramento();
         await prepararAvaliacaoAposEncerramentoAutomatico();
       }
     };
@@ -716,7 +741,9 @@
           if (tokenData.evento && (!eventName || eventName === 'Evento ao vivo')) eventName = tokenData.evento;
           if (room) { room.disconnect(); room = null; }
           room = C.criarRoom(LK);
+          const salaConectada=room;
           room.on('trackSubscribed', async (track) => {
+            if(room!==salaConectada) return;
             if (track.kind === 'audio') {
               const attached = track.attach();
               if (attached.srcObject) audioEl.srcObject = attached.srcObject;
@@ -750,7 +777,7 @@
               return;
             }
             if (msg.type === 'transmission-ended') {
-              activeSession=false;
+              desconectarReceptorAposEncerramento();
               finalEvaluationFormOpen=false;
               C.setStatus('receiverStatus2','Status: transmissão encerrada. Preparando a avaliação final.','warning');
               window.setTimeout(()=>aguardarAvaliacaoFinal(),250);
@@ -774,6 +801,7 @@
             if (msg.type === 'help-response') addMessage('Audiodescritor(a)', msg.text || 'Resposta sobre o pedido de ajuda.');
           });
           room.on('reconnected', async () => {
+            if(room!==salaConectada) return;
             C.setStatus('receiverStatus2', 'Status: reconectado à sala com sucesso.', 'success');
             if (typeof room.startAudio === 'function') {
               try { await room.startAudio(); } catch (e) {}
