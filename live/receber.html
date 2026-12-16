@@ -110,6 +110,11 @@
       </form>
     </section>
 
+    <section id="translationReceiverPanel" class="panel" hidden>
+      <label class="field" for="translationLanguage">Idioma do áudio</label>
+      <select id="translationLanguage"><option value="original">Português — áudio original</option></select>
+      <p id="translationReceiverStatus" role="status" aria-live="polite"></p>
+    </section>
     <details class="collapse" id="settingsDetails">
       <summary>Configurações</summary>
       <div class="collapse-body">
@@ -135,6 +140,7 @@
 
 <script src="livekit-config.js"></script>
 <script src="common.js"></script>
+<script src="traducao-piloto.js?v=1"></script>
 <script>
 (function() {
   const C = window.AudescLiveCommon;
@@ -211,6 +217,7 @@
     sessionStorage.setItem(listenerConnectionIdentityKey,listenerConnectionIdentity);
   }
   const audioEl = document.getElementById('remoteAudio');
+  const translationPilot=window.AudescTranslationPilot.receiver(()=>({room}));
 
 
   async function registrarParticipacao(){
@@ -261,6 +268,7 @@
   }
 
   function desconectarReceptorAposEncerramento(){
+    translationPilot.stop();
     activeSession=false;
     pararMonitoramentoJanelaTransmissao();
     clearInterval(participationTimer); participationTimer=null;
@@ -742,8 +750,10 @@
           if (room) { room.disconnect(); room = null; }
           room = C.criarRoom(LK);
           const salaConectada=room;
-          room.on('trackSubscribed', async (track) => {
+          translationPilot.bind(room);
+          room.on('trackSubscribed', async (track, publication, participant) => {
             if(room!==salaConectada) return;
+            if(translationPilot.accept(track,publication,participant)) return;
             if (track.kind === 'audio') {
               const attached = track.attach();
               if (attached.srcObject) audioEl.srcObject = attached.srcObject;

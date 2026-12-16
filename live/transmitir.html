@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="pt-BR">
-<head><meta name="robots" content="noindex,nofollow"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' wss://audesc-testes-izvtwz60.livekit.cloud https://audesc-testes-izvtwz60.livekit.cloud https://audesc-events-api-testes.onrender.com https://vdtwfqnjfqswliefwccx.supabase.co https://nominatim.openstreetmap.org; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdn.paddle.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: data: https://vdtwfqnjfqswliefwccx.supabase.co https://audesc-events-api-testes.onrender.com; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'">
+<head><meta name="robots" content="noindex,nofollow"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' wss://audesc-testes-izvtwz60.livekit.cloud https://audesc-testes-izvtwz60.livekit.cloud https://audesc-events-api-testes.onrender.com https://vdtwfqnjfqswliefwccx.supabase.co https://nominatim.openstreetmap.org wss://generativelanguage.googleapis.com; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdn.paddle.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: data: https://vdtwfqnjfqswliefwccx.supabase.co https://audesc-events-api-testes.onrender.com; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <title>TESTES — Audesc Ao Vivo — Transmitir</title>
@@ -132,6 +132,18 @@
         <p class="hint">Ao marcar esta opção, os ouvintes serão avisados da indisponibilidade do audiodescritor(a) para interagir com mensagens no momento.</p>
 
         <hr aria-hidden="true">
+        <section aria-labelledby="translationPilotTitle">
+          <h3 id="translationPilotTitle">Tradução automática — piloto</h3>
+          <p class="hint">Somente testes com conteúdo fictício. O áudio será processado pelo Google e poderá ser usado para melhorar seus produtos. Pode haver erros e atraso. Cada canal tem duração máxima de 15 minutos.</p>
+          <label><input id="translationPilotEnabled" type="checkbox" disabled> Permitir tradução automática nesta transmissão</label>
+          <fieldset id="translationPilotLanguages" disabled><legend>Idiomas disponíveis aos ouvintes</legend>
+            <label><input type="checkbox" value="es" checked> Espanhol</label>
+            <label><input type="checkbox" value="en" checked> Inglês</label>
+            <label><input type="checkbox" value="fr" checked> Francês</label>
+          </fieldset>
+          <button id="translationPilotStop" class="secondary" type="button">Interromper todas as traduções</button>
+          <p id="translationPilotStatus" role="status" aria-live="polite">Verificando disponibilidade do piloto.</p>
+        </section>
         <h3>Fontes de áudio</h3>
         <label class="field">
           <span><input id="lowLatencyEnabled" type="checkbox" aria-describedby="lowLatencyHint"> Ativar baixa latência do microfone</span>
@@ -221,6 +233,7 @@
 
 <script src="livekit-config.js"></script>
 <script src="common.js"></script>
+<script src="traducao-piloto.js?v=1"></script>
 <script>
 (function() {
   const C = window.AudescLiveCommon;
@@ -353,6 +366,7 @@
   let transmissionWindowTimer = null;
   let currentADEvaluationRequest = null, adEvaluationPollTimer = null, seenADEvaluationIds = new Set();
   let lastTransmissionWindow = null;
+  const translationPilot=window.AudescTranslationPilot.transmitter(()=>({roomCode,eventPassword,localTrack}));
 
   C.attachBeforeUnload(() => activeSession);
   let messageAudioContext = null;
@@ -789,6 +803,7 @@
       }
       const track = await createConfiguredAudioTrack({ forceMicrophoneOnly });
       localTrack = track;
+      translationPilot.sourceChanged();
       await room.localParticipant.publishTrack(track);
       currentPublishedSource = sourceKey;
       const mode = forceMicrophoneOnly ? 'microphone' : getAudioMode();
@@ -1183,6 +1198,7 @@
     C.setStatus('transmitterStatus', 'Status: transmissão encerrada automaticamente por término da janela autorizada.', 'warning');
     C.setPassiveStatus('transmissionTimeStatus', 'Janela de transmissão encerrada.', 'warning');
     try { await broadcastPayload({type:'transmission-window-ended', mensagem:'A transmissão foi encerrada porque a janela autorizada terminou.'}); } catch(e) {}
+    translationPilot.stop();
     cleanupAudioSources(true);
     if(room) room.disconnect();
     room = null; receiverList=[]; receiverDisplayNames.clear(); receiverListenerIds.clear(); messages=[]; selectedReceiver=null; activeSession = false;
@@ -1347,6 +1363,7 @@
     }
 
     activeSession = true;
+    translationPilot.bind(room);
     if (isAdminAccess && anotherTransmitterDetected) {
       await broadcastPayload({ type:'admin-takeover', mensagem:'O administrador assumiu esta transmissão.' });
       await waitForTransmitterCheck(600);
@@ -1484,6 +1501,7 @@
   document.getElementById('endBtn').addEventListener('click', async () => {
     const ok = await confirmarAcao('Deseja encerrar a transmissão e disponibilizar a avaliação aos ouvintes elegíveis?', 'Encerrar transmissão'); if(!ok)return;
     try{const r=await fetch(EVENTS_API_URL+'/salas/'+encodeURIComponent(roomCode)+'/encerrar-transmissao',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({senha:eventPassword})});const j=await r.json();if(!r.ok)throw new Error(j.error);broadcastPayload({type:'transmission-ended',evaluationAvailable:j.avaliacao_ativa,expiresAt:j.expira_em});C.setStatus('transmitterStatus','Transmissão encerrada. Avaliação disponibilizada a '+j.elegiveis+' ouvinte(s) elegível(is) por '+j.prazo_minutos+' minutos.','success');}catch(e){C.setStatus('transmitterStatus','A transmissão foi encerrada, mas houve falha ao preparar a avaliação: '+e.message,'warning');}
+    translationPilot.stop();
     // Encerra completamente a sessão local e retorna à tela inicial,
     // mantendo o mesmo comportamento do encerramento automático.
     activeSession = false;
