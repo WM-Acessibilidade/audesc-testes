@@ -695,7 +695,9 @@ document.getElementById('eventoForm').onsubmit=async(e)=>{
   if(imagemEventoArquivo&&j.evento?.id) await enviarImagemEventoCadastro(j.evento.id);
   const status = document.getElementById('status');
   status.className = 'status success';
-  status.innerHTML = 'Evento recebido. Você pode continuar cadastrando eventos. Assim que terminar, acesse <a href="meus-eventos.html">Meus Eventos</a> para efetuar o pagamento.';
+  status.innerHTML = j.pagamento_manual === true
+    ? 'Recebemos sua solicitação de cadastro de evento. A equipe Audesc entrará em contato pelo e-mail informado o mais breve possível. Enquanto isso, você pode acompanhar o status do seu evento na página <a href="meus-eventos.html">Meus Eventos</a>.'
+    : 'Evento recebido. Você pode continuar cadastrando eventos. Assim que terminar, acesse <a href="meus-eventos.html">Meus Eventos</a> para efetuar o pagamento.';
   form.reset();imagemEventoArquivo=null;document.getElementById('imagemPreviewBox')?.classList.add('hidden');document.getElementById('removerImagemSelecionada')?.classList.add('hidden');atualizarOpcoesServico();atualizarLocalizacao();atualizarModalidade();aplicarLimitesTextoFormulario();
   status.focus();
  }catch(err){setStatus('status','Erro: '+(err.message||'não foi possível enviar.'),'error')}
