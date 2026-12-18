@@ -101,6 +101,7 @@ pre{white-space:pre-wrap}
 <script src="data/formulario-schema.js"></script>
 <script src="data/regras-servicos.js"></script>
 <script src="data/config-registry.js"></script>
+<script src="data/cobranca-admin.js"></script>
 <script>
 const API_URL='https://audesc-events-api-testes.onrender.com';
 let ADMIN_TOKEN='';
@@ -638,6 +639,7 @@ function renderEvent(ev){
     <button class="deleteBtn danger" type="button">Excluir evento</button>
     <div class="status eventStatus" role="status" aria-live="polite" aria-atomic="true">Pronto.</div>
   `;
+  window.AudescCobrancaAdmin?.montar(card,ev,api);
   const paisSelectAdmin = card.querySelector('.pais-admin-select');
   if(paisSelectAdmin) paisSelectAdmin.addEventListener('change',()=>{const u=card.querySelector('.uf-admin-select');if(u)u.value='';atualizarLocalAdmin(card)});
   card.querySelectorAll('[data-service-code]').forEach(checkbox=>checkbox.addEventListener('change',()=>ajustarCamposAdmin(card, checkbox)));
