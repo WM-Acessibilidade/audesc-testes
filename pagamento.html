@@ -193,7 +193,7 @@ function renderEvento(ev){
   <div class="msg">
    <p><strong>${mensagemAgenda(ev)}</strong></p>
    <p>O pagamento ficará disponível somente após confirmação da agenda profissional pela administração do Audesc.</p>
-  </div>`:(pagamentoIndisponivel?`<div class="msg error"><p><strong>Pagamento indisponível para este país.</strong></p><p>A administração precisa ativar uma plataforma e uma moeda compatíveis.</p></div>`:`
+  </div>`:(pagamentoIndisponivel?(calculoAtual.pagamentos_ativos===false?`<div class="msg"><p><strong>Seu orçamento está sendo preparado pela equipe Audesc e será disponibilizado em breve.</strong></p><p>Você receberá as orientações pelo e-mail informado no cadastro.</p></div>`:`<div class="msg error"><p><strong>Pagamento indisponível para este país.</strong></p><p>A administração precisa ativar uma plataforma e uma moeda compatíveis.</p></div>`):`
   <div class="msg">
    <label for="cupomInput"><strong>Código promocional</strong></label><br>
    <input id="cupomInput" type="text" value="${calculoAtual?.cupom_codigo||''}" placeholder="Digite o cupom, se houver">
