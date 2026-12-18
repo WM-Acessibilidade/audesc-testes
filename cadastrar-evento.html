@@ -72,7 +72,7 @@ button.secondary{background:#555}button[disabled]{opacity:.55}.status{margin-top
 </div>
 
 <div class="grid">
-<div><label for="data_evento">Data e horário do evento</label><input id="data_evento" name="data_evento" type="datetime-local"></div>
+<div><label for="data_evento">Data e horário do evento</label><input id="data_evento" name="data_evento" type="datetime-local" aria-describedby="data_evento_ajuda"><p id="data_evento_ajuda" class="small">Preencha a data e o horário completos. Confira ambos antes de enviar.</p></div>
 <div id="duracaoBox"><label for="duracao_horas">Duração do serviço</label><select id="duracao_horas" name="duracao_horas"><option value="1">1 hora</option><option value="2" selected>2 horas</option><option value="3">3 horas</option><option value="4">4 horas</option><option value="5">5 horas</option><option value="6">6 horas</option><option value="7">7 horas</option><option value="8">8 horas</option></select></div>
 <div id="ouvintesBox"><label for="max_ouvintes">Quantidade máxima de ouvintes</label><select id="max_ouvintes" name="max_ouvintes">
 <option value="10">10 ouvintes</option>
@@ -665,6 +665,8 @@ document.getElementById('eventoForm').onsubmit=async(e)=>{
  const btn=document.getElementById('submitBtn');btn.disabled=true;setStatus('status','Enviando solicitação...','');
  const camposCfgEnvio=camposConfigFormulario(); const categoriaCfg=camposCfgEnvio.categoria_evento||{visivel:true,obrigatorio:true}; const categoriaSelect=form.querySelector('#categoria_evento'); if(categoriaCfg.visivel!==false&&categoriaCfg.obrigatorio&&!categoriaSelect?.value){categoriaSelect?.focus();btn.disabled=false;setStatus('status','Selecione a categoria do evento.','error');return;} const classificacaoCfg=camposCfgEnvio.classificacao_etaria||{visivel:true,obrigatorio:false}; const classificacaoSelect=form.querySelector('#classificacao_etaria'); if(classificacaoCfg.visivel!==false&&classificacaoCfg.obrigatorio&&!classificacaoSelect?.value){classificacaoSelect?.focus();btn.disabled=false;setStatus('status','Selecione a classificação etária.','error');return;}
  const imagemCfg=camposConfigFormulario().imagem_evento||{visivel:true,obrigatorio:false};if(imagemCfg.visivel!==false&&imagemCfg.obrigatorio&&!imagemEventoArquivo){setStatus('status','Selecione a imagem do evento.','error');btn.disabled=false;return}if(imagemEventoArquivo&&!document.getElementById('imagem_evento_alt').value.trim()){setStatus('status','Informe o texto alternativo da imagem.','error');document.getElementById('imagem_evento_alt').focus();btn.disabled=false;return}const data=Object.fromEntries(new FormData(form).entries());
+ const campoDataEvento=form.querySelector('#data_evento');
+ if(campoDataEvento&&!campoDataEvento.disabled){if(!campoDataEvento.checkValidity()){setStatus('status','Preencha a data e o horário completos do evento.','error');campoDataEvento.focus();btn.disabled=false;return;}data.data_evento=campoDataEvento.value.trim();}
  data.paises_divulgacao=paisesDivulgacaoSelecionados();
  if(window.AUDESC_MODALIDADES_EVENTO?.temTransmissao(data.modalidade_evento)&&!data.abrangencia_divulgacao){setStatus('status','Selecione a abrangência da divulgação.','error');btn.disabled=false;return;}
  if(data.abrangencia_divulgacao==='internacional'&&!data.paises_divulgacao.length){setStatus('status','Selecione pelo menos um país para a divulgação internacional.','error');btn.disabled=false;return;}
