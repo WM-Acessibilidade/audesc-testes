@@ -924,18 +924,29 @@ async function deleteEvent(id,card){
   if(!confirmed) return;
 
   const st = card.querySelector('.eventStatus');
+  const btn = card.querySelector('.deleteBtn');
+  if(btn?.disabled) return;
+  if(btn) btn.disabled=true;
   st.textContent='Excluindo evento...';
   st.className='status eventStatus';
 
   try{
     await api('/admin/eventos/'+id,{method:'DELETE'});
-    st.textContent='Evento excluído definitivamente.';
-    st.className='status eventStatus success';
-    await loadEvents();
   }catch(e){
     st.textContent='Erro ao excluir: '+e.message;
     st.className='status eventStatus error';
+    if(btn) btn.disabled=false;
+    return;
   }
+
+  allEvents=[];
+  document.getElementById('eventsList').innerHTML='';
+  document.getElementById('dashboardSummary').textContent='Evento excluído.';
+  document.getElementById('refreshBtn').disabled=true;
+  try{
+    if(sessionStorage.getItem(ADMIN_RETURN_KEY)===String(id)) sessionStorage.removeItem(ADMIN_RETURN_KEY);
+  }catch{}
+  status('status','Evento excluído definitivamente. Use “Voltar para o painel principal” para continuar.','success');
 }
 
 function loadAdminSession(){try{const s=JSON.parse(sessionStorage.getItem(ADMIN_SESSION_KEY)||'null');if(s?.token)ADMIN_TOKEN=s.token}catch{}}function saveAdminSession(){sessionStorage.setItem(ADMIN_SESSION_KEY,JSON.stringify({token:ADMIN_TOKEN}))}async function entrarDetalhe(){ADMIN_TOKEN=ADMIN_TOKEN||document.getElementById('adminToken').value.trim();if(!ADMIN_TOKEN){status('loginStatus','Informe a senha.','error');return}status('loginStatus','Validando acesso administrativo...','');try{await carregarConfigFormularioAdmin();saveAdminSession();document.getElementById('loginPanel').style.display='none';document.getElementById('eventsPanel').style.display='block';await loadEvents()}catch(e){status('loginStatus','Não foi possível entrar: '+e.message,'error')}}document.getElementById('loginBtn').onclick=entrarDetalhe;document.getElementById('refreshBtn').onclick=loadEvents;document.querySelector('.toolbar').style.display='none';loadAdminSession();if(ADMIN_TOKEN)entrarDetalhe();
