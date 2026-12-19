@@ -156,8 +156,20 @@ function eventoDisponivelNoLocal(e,paisSelecionado,unidadeSelecionada){
  if(codigoPaisSelecionado&&codigoPaisEvento!==codigoPaisSelecionado)return false;
  if(abrangencia==='nacional')return true;
  if(!unidadeSelecionada)return true;
- const unidadeEvento=String(e.unidade_codigo||e.uf||'').toUpperCase();
- return unidadeEvento===String(unidadeSelecionada).toUpperCase();
+ const normalizarUnidade=valor=>{
+  const normalizar=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toUpperCase();
+  const alvo=normalizar(valor);
+  if(!alvo)return '';
+  const catalogo=window.AUDESC_LOCAIS;
+  const opcoes=catalogo?.opcoesUnidades?.(paisSelecionado)||[];
+  const semPrefixo=v=>v.replace(new RegExp('^'+codigoPaisSelecionado+'-'),'');
+  for(const opcao of opcoes){
+   const codigo=normalizar(catalogo.codigoUnidade(paisSelecionado,opcao.valor,opcao.nome));
+   if([opcao.valor,opcao.nome,codigo].some(v=>semPrefixo(normalizar(v))===semPrefixo(alvo)))return semPrefixo(codigo);
+  }
+  return semPrefixo(alvo);
+ };
+ return normalizarUnidade(e.unidade_codigo||e.uf)===normalizarUnidade(unidadeSelecionada);
 }
 function filtered(){
  const digitado=document.getElementById('busca').value.toLowerCase().trim();
