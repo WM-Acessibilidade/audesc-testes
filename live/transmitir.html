@@ -1574,7 +1574,7 @@
   }
 
   const lastRoomForForm = loadLastTransmitterRoom();
-  if (lastRoomForForm && lastRoomForForm.roomCode) {
+  if (lastRoomForForm && lastRoomForForm.roomCode && (!incomingDemoRoom || C.normalizarSala(lastRoomForForm.roomCode) === C.normalizarSala(incomingDemoRoom))) {
     C.writeValue('existingRoomCode', lastRoomForForm.roomCode);
     if (lastRoomForForm.eventName) C.writeValue('eventName', lastRoomForForm.eventName);
     if (lastRoomForForm.transmitterName) C.writeValue('transmitterName', lastRoomForForm.transmitterName);
@@ -1582,7 +1582,7 @@
   }
 
   const saved = C.loadState('transmitter');
-  if (saved) {
+  if (saved && (!incomingDemoRoom || C.normalizarSala(saved.roomCode) === C.normalizarSala(incomingDemoRoom))) {
     eventName = saved.eventName || '';
     transmitterName = saved.transmitterName || '';
     eventPassword = saved.eventPassword || '';
