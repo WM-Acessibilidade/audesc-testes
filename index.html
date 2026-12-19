@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="pt-BR">
-<head><meta name="robots" content="noindex,nofollow"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://audesc-events-api-testes.onrender.com https://vdtwfqnjfqswliefwccx.supabase.co https://nominatim.openstreetmap.org; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdn.paddle.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: data: https://vdtwfqnjfqswliefwccx.supabase.co https://audesc-events-api-testes.onrender.com; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'">
+<head><meta name="robots" content="noindex,nofollow"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://audesc-events-api-testes.onrender.com https://vdtwfqnjfqswliefwccx.supabase.co https://nominatim.openstreetmap.org https://ipapi.co https://ipwho.is; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdn.paddle.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: data: https://vdtwfqnjfqswliefwccx.supabase.co https://audesc-events-api-testes.onrender.com; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>TESTES — Eventos com audiodescrição — Audesc</title>
 <style>body{font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;line-height:1.5;margin:0;background:#f7f7f7;color:#111}header,main{max-width:1000px;margin:0 auto;padding:20px}.panel,.card{background:#fff;border:1px solid #ddd;border-radius:12px;padding:18px;margin-top:16px}label{display:block;font-weight:700;margin-top:12px}input,select,button{font:inherit}input,select{width:100%;box-sizing:border-box;padding:11px;margin-top:6px;border:1px solid #999;border-radius:8px}button,.button-link{display:inline-block;margin:8px 8px 0 0;padding:11px 14px;border:0;border-radius:8px;cursor:pointer;font-weight:700;background:#111;color:#fff;text-decoration:none}.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}.status{margin-top:12px;padding:10px;border-radius:8px;border:1px solid #aaa;background:#f0f0f0}.event-list{list-style:none;padding-left:0}.event-list li{padding:14px 0;border-bottom:1px solid #ddd}.event-list a{font-weight:700}.event-item{display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:start}.event-thumb{width:112px;height:84px;object-fit:cover;border-radius:9px;border:1px solid #ccc}.event-info{min-width:0}@media(max-width:560px){.event-item{grid-template-columns:1fr}.event-thumb{width:100%;max-width:260px;height:auto}}.small{font-size:.95rem;color:#444}.badge{display:inline-block;padding:3px 8px;border-radius:999px;background:#eee;margin-right:6px;font-size:.9rem}.live-badge{background:#dff6e8;color:#064d20}.hidden{display:none}.filtro-expansivel{margin-top:16px}.filtro-expansivel-conteudo{margin-top:8px;padding:14px;border:1px solid #aaa;border-radius:8px}.filtro-expansivel-conteudo[hidden]{display:none}.categorias-opcoes label{font-weight:400;margin-top:8px}.categorias-opcoes input{width:auto;margin-right:8px}</style>
@@ -21,21 +21,22 @@
 <p><a class="button-link" href="notificacoes.html">Receber notificações de novos eventos acessíveis</a></p>
 </div>
 </div>
-<section class="panel"><h2>Buscar eventos</h2><div class="grid"><div><label for="busca">Campo de busca</label><input id="busca" type="search" placeholder="Digite nome, descrição ou local"></div><div><label for="paisFiltro">País</label><select id="paisFiltro"><option value="Brasil" selected>Brasil</option><option value="Angola">Angola</option><option value="Cabo Verde">Cabo Verde</option><option value="Guiné-Bissau">Guiné-Bissau</option><option value="Guiné Equatorial">Guiné Equatorial</option><option value="Moçambique">Moçambique</option><option value="Portugal">Portugal</option><option value="São Tomé e Príncipe">São Tomé e Príncipe</option><option value="Timor-Leste">Timor-Leste</option><option value="Outros">Outros</option></select></div><div><label for="ufFiltro" id="ufFiltroLabel">Unidade federativa</label><select id="ufFiltro"><option value="">Selecione</option></select></div></div><p><button type="button" id="usarLocalizacaoFiltro">Usar minha localização para encontrar eventos próximos</button></p><div id="geoStatus" class="status">Localização não utilizada.</div><div id="categoriasFiltroBox" class="filtro-expansivel"><button type="button" id="alternarCategorias" aria-expanded="false" aria-controls="categoriasFiltroPainel">Categorias, nenhuma selecionada</button><div id="categoriasFiltroPainel" class="filtro-expansivel-conteudo" hidden><fieldset><legend>Filtrar por categoria</legend><p class="small">Marque uma ou mais categorias. Nenhuma marcada exibe todas.</p><div id="categoriasFiltro" class="categorias-opcoes"></div><button type="button" id="limparCategorias">Limpar filtros de categoria</button></fieldset></div></div><div id="summary" class="status">Carregando eventos.</div></section>
+<section class="panel"><h2>Buscar eventos</h2><div class="grid"><div><label for="busca">Campo de busca</label><input id="busca" type="search" placeholder="Digite nome, descrição ou local"></div><div><label for="paisFiltro">País</label><select id="paisFiltro"><option value="" selected>Todos os países</option><option value="Brasil">Brasil</option><option value="Angola">Angola</option><option value="Cabo Verde">Cabo Verde</option><option value="Guiné-Bissau">Guiné-Bissau</option><option value="Guiné Equatorial">Guiné Equatorial</option><option value="Moçambique">Moçambique</option><option value="Portugal">Portugal</option><option value="São Tomé e Príncipe">São Tomé e Príncipe</option><option value="Timor-Leste">Timor-Leste</option><option value="Outros">Outros</option></select></div><div><label for="ufFiltro" id="ufFiltroLabel">Unidade federativa</label><select id="ufFiltro"><option value="">Selecione</option></select></div></div><p><button type="button" id="usarLocalizacaoFiltro">Usar minha localização para encontrar eventos próximos</button></p><div id="geoStatus" class="status">Localização não utilizada.</div><div id="categoriasFiltroBox" class="filtro-expansivel"><button type="button" id="alternarCategorias" aria-expanded="false" aria-controls="categoriasFiltroPainel">Categorias, nenhuma selecionada</button><div id="categoriasFiltroPainel" class="filtro-expansivel-conteudo" hidden><fieldset><legend>Filtrar por categoria</legend><p class="small">Marque uma ou mais categorias. Nenhuma marcada exibe todas.</p><div id="categoriasFiltro" class="categorias-opcoes"></div><button type="button" id="limparCategorias">Limpar filtros de categoria</button></fieldset></div></div><div id="summary" class="status">Carregando eventos.</div></section>
 <section class="panel"><h2>Ao vivo agora</h2><ul id="listaLive" class="event-list"></ul></section>
 <section class="panel"><h2>Próximos eventos</h2><ul id="listaProximos" class="event-list"></ul></section>
 <section class="panel"><h2>Eventos anteriores</h2><ul id="listaAnteriores" class="event-list"></ul></section>
 <div class="panel" data-area-paginas="rodape"><h2 id="navegacaoRodapeTitulo">Outros acessos</h2><div id="paginasRodape"><p><a class="button-link" href="meus-eventos.html">Acessar Meus Eventos</a></p></div></div>
 </main>
 <script src="data/paises-unidades.js"></script>
-<script src="data/paises-disponiveis.js"></script>
+<script src="data/localizacao-ip.js"></script>
 <script src="data/categorias-eventos.js"></script>
 <script>
 const API_URL='https://audesc-events-api-testes.onrender.com';let eventos=[];let usuarioCoords=null;let formularioConfig=null;let categoriasIniciais=[];let paisesDisponiveisCentrais=[];
 const unidadesAdministrativas=window.AUDESC_UNIDADES_ADMINISTRATIVAS||{};
 window.AUDESC_LOCAIS?.preencherSelectPaises(document.getElementById('paisFiltro'), document.getElementById('paisFiltro')?.value || 'Brasil', {incluirEspeciais:true});
+{const select=document.getElementById('paisFiltro');select.insertBefore(criarOpcao('','Todos os países'),select.firstChild);select.value='';}
 function criarOpcao(valor,texto){const opt=document.createElement('option');opt.value=valor;opt.textContent=texto||valor;return opt}
-function preencherUnidadeAdministrativa(paisSelect,localSelect,labelEl){const dados=unidadesAdministrativas[paisSelect.value];localSelect.innerHTML='';localSelect.appendChild(criarOpcao('','Selecione'));if(dados){if(labelEl)labelEl.textContent=dados.rotulo;dados.opcoes.forEach(item=>{if(Array.isArray(item))localSelect.appendChild(criarOpcao(item[0],item[1]+' ('+item[0]+')'));else localSelect.appendChild(criarOpcao(item,item));});localSelect.disabled=false;localSelect.value=dados.padrao||'';}else{if(labelEl)labelEl.textContent='Local';localSelect.value='';localSelect.disabled=true;}}
+function preencherUnidadeAdministrativa(paisSelect,localSelect,labelEl){const dados=unidadesAdministrativas[paisSelect.value];localSelect.innerHTML='';localSelect.appendChild(criarOpcao('','Todas as unidades administrativas'));if(dados){if(labelEl)labelEl.textContent=dados.rotulo;dados.opcoes.forEach(item=>{if(Array.isArray(item))localSelect.appendChild(criarOpcao(item[0],item[1]+' ('+item[0]+')'));else localSelect.appendChild(criarOpcao(item,item));});localSelect.disabled=false;}else{if(labelEl)labelEl.textContent='Unidade administrativa';localSelect.disabled=true;}localSelect.value='';}
 
 function distanciaKm(lat1,lon1,lat2,lon2){const R=6371;const dLat=(lat2-lat1)*Math.PI/180,dLon=(lon2-lon1)*Math.PI/180;const a=Math.sin(dLat/2)**2+Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLon/2)**2;return R*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));}
 function distanciaEvento(e){
@@ -69,8 +70,7 @@ function ajustarFiltroPorCodigo(paisCodigo,unidadeCodigo,unidadeNome){
          (nome&&normalizarLocalEventos(texto)===nome);
  });
  if(opcao)ufFiltro.value=opcao.value;
- // Se a localização por IP não conseguir conciliar a unidade,
- // permanece a unidade padrão do país (normalmente a região da capital).
+ // Sem correspondência para a unidade, mantém todas as unidades do país.
  return true;
 }
 function ajustarFiltroPorLocalizacao(info){const a=info.address||{};return ajustarFiltroPorCodigo(a.country_code,a.state_code||a['ISO3166-2-lvl4'],a.state);}
@@ -130,17 +130,19 @@ function paisPadraoHabilitado(nome,codigo){
 }
 function aplicarPaisesCentraisNoFiltro(valorAtual){
  const select=document.getElementById('paisFiltro');if(!select)return;
- const atual=valorAtual||select.value||'Brasil';
+ const atual=valorAtual??select.value??'';
  const nomes=paisesDisponiveisCentrais.filter(p=>p.habilitado!==false).map(p=>p.nome).filter(Boolean);
  if(!nomes.length)return;
  select.innerHTML='';
+ select.appendChild(criarOpcao('','Todos os países'));
  nomes.forEach(nome=>select.appendChild(criarOpcao(nome,nome)));
  select.appendChild(criarOpcao('Outros','Outros'));
  if([...select.options].some(o=>o.value===atual))select.value=atual;
- else if([...select.options].some(o=>o.value==='Brasil'))select.value='Brasil';
+ else select.value='';
 }
 function paisEquivalente(valor,nome,codigo){const v=String(valor||'').trim(),n=String(nome||'').trim(),c=String(codigo||'').trim().toUpperCase();if(!v)return false;if(v.toUpperCase()===c||v===n)return true;return codigoPaisPorNome(v)===c;}
 function eventoDisponivelNoLocal(e,paisSelecionado,unidadeSelecionada){
+ if(!paisSelecionado)return true;
  const codigoPaisEvento=String(e.pais_codigo||codigoPaisPorNome(e.pais)).toUpperCase();
  if(paisSelecionado==='Outros'){
   return !paisPadraoHabilitado(e.pais,codigoPaisEvento);
@@ -176,6 +178,7 @@ async function load(){try{
  const j=await re.json(),cj=await rc.json().catch(()=>({})),pj=await rp.json().catch(()=>({}));
  if(!re.ok)throw new Error(j.error);
  eventos=j.eventos||[];formularioConfig=cj.config||null;paisesDisponiveisCentrais=Array.isArray(pj.paises)?pj.paises.filter(p=>p.habilitado!==false):[];
+ if(paisesDisponiveisCentrais.length)window.AUDESC_LOCAIS?.definirPaisesHabilitados(paisesDisponiveisCentrais.map(p=>String(p.codigo_iso||p.codigo||'').toUpperCase()).filter(Boolean));
  const paisAtual=document.getElementById('paisFiltro').value;
  aplicarPaisesCentraisNoFiltro(paisAtual);
  let estadoSalvo={};try{estadoSalvo=JSON.parse(localStorage.getItem('audesc_eventos_estado')||'{}')}catch(e){}
@@ -185,6 +188,7 @@ async function load(){try{
 */
 document.getElementById('busca').addEventListener('input',()=>{salvarEstado();atualizarUrlFiltros();render()});
 const paisFiltro=document.getElementById('paisFiltro'),ufFiltro=document.getElementById('ufFiltro'),ufFiltroLabel=document.getElementById('ufFiltroLabel');
+let localizacaoAlteradaPeloUsuario=false;
 const CHAVE_LOCALIZACAO_PREFERIDA='audesc_localizacao_preferida';
 function lerLocalizacaoPreferidaEventos(){try{return JSON.parse(localStorage.getItem(CHAVE_LOCALIZACAO_PREFERIDA)||'null')}catch(e){return null}}
 function salvarLocalizacaoPreferidaEventos(fonte='manual'){
@@ -194,39 +198,45 @@ function salvarLocalizacaoPreferidaEventos(fonte='manual'){
  localStorage.setItem(CHAVE_LOCALIZACAO_PREFERIDA,JSON.stringify({pais_codigo:paisCodigo,unidade_codigo:unidade,pais_nome:pais,unidade_nome:opt?.textContent?.replace(/\s*\([^)]*\)\s*$/,'').trim()||'',fonte,confirmado_pelo_usuario:fonte!=='ip'}));
  localStorage.setItem('audesc_eventos_localizacao_confirmada','true');
 }
-async function obterLocalizacaoAproximadaEventos(){try{const r=await fetch(API_URL+'/localizacao-aproximada');const j=await r.json().catch(()=>({}));if(!r.ok||!j.ok)return null;return j.localizacao||null}catch(e){return null}}
+async function obterLocalizacaoAproximadaEventos(){return window.AudescLocalizacaoIp.identificar({api:API_URL,cancelado:()=>localizacaoAlteradaPeloUsuario,aplicar:loc=>{const ok=ajustarFiltroPorCodigo(loc.pais_codigo,loc.unidade_codigo,loc.unidade_nome);return {pais:ok?paisFiltro.value:'',unidade:ok?ufFiltro.value:''};}});}
 function anunciarLocalizacaoEventos(prefixo){const nome=[ufFiltro.options[ufFiltro.selectedIndex]?.textContent?.replace(/\s*\([^)]*\)\s*$/,'').trim(),paisFiltro.value].filter(Boolean).join(', ');document.getElementById('geoStatus').textContent=prefixo+(nome?': '+nome+'.':'.');}
 
 function atualizarFiltroLocal(){preencherUnidadeAdministrativa(paisFiltro,ufFiltro,ufFiltroLabel);renderCategoriasFiltro([]);salvarEstado();atualizarUrlFiltros();render()}
-paisFiltro.addEventListener('change',()=>{atualizarFiltroLocal();salvarLocalizacaoPreferidaEventos('manual');});
-ufFiltro.addEventListener('change',()=>{salvarLocalizacaoPreferidaEventos('manual');renderCategoriasFiltro([]);salvarEstado();atualizarUrlFiltros();render()});
+paisFiltro.addEventListener('change',()=>{localizacaoAlteradaPeloUsuario=true;atualizarFiltroLocal();salvarLocalizacaoPreferidaEventos('manual');});
+ufFiltro.addEventListener('change',()=>{localizacaoAlteradaPeloUsuario=true;salvarLocalizacaoPreferidaEventos('manual');renderCategoriasFiltro([]);salvarEstado();atualizarUrlFiltros();render()});
 document.getElementById('alternarCategorias')?.addEventListener('click',()=>{const botao=document.getElementById('alternarCategorias'),painel=document.getElementById('categoriasFiltroPainel');const abrir=botao.getAttribute('aria-expanded')!=='true';botao.setAttribute('aria-expanded',String(abrir));painel.hidden=!abrir;if(abrir){const primeiro=painel.querySelector('input');if(primeiro)setTimeout(()=>primeiro.focus(),0);}});
 document.getElementById('limparCategorias')?.addEventListener('click',()=>{document.querySelectorAll('input[name="categoria_filtro"]:checked').forEach(i=>i.checked=false);atualizarRotuloCategorias();salvarEstado();atualizarUrlFiltros();render();});
-document.getElementById('usarLocalizacaoFiltro')?.addEventListener('click',()=>{const st=document.getElementById('geoStatus');if(!navigator.geolocation){st.textContent='Este navegador não oferece localização por GPS.';return;}st.textContent='Solicitando permissão de localização...';navigator.geolocation.getCurrentPosition(async pos=>{usuarioCoords={lat:pos.coords.latitude,lon:pos.coords.longitude};try{const info=await reverseGeocodeEventos(usuarioCoords.lat,usuarioCoords.lon);ajustarFiltroPorLocalizacao(info);salvarLocalizacaoPreferidaEventos('geolocalizacao');salvarEstado();}catch(e){}st.textContent='Localização autorizada. Os eventos continuam ordenados por data e exibem a distância aproximada quando há coordenadas válidas.';render();},err=>{st.textContent='Não foi possível obter localização: '+(err.message||'permissão negada.');},{enableHighAccuracy:true,timeout:12000,maximumAge:60000});});
+document.getElementById('usarLocalizacaoFiltro')?.addEventListener('click',()=>{localizacaoAlteradaPeloUsuario=true;const st=document.getElementById('geoStatus');if(!navigator.geolocation){st.textContent='Este navegador não oferece localização por GPS.';return;}st.textContent='Solicitando permissão de localização...';navigator.geolocation.getCurrentPosition(async pos=>{usuarioCoords={lat:pos.coords.latitude,lon:pos.coords.longitude};try{const info=await reverseGeocodeEventos(usuarioCoords.lat,usuarioCoords.lon);ajustarFiltroPorLocalizacao(info);salvarLocalizacaoPreferidaEventos('geolocalizacao');salvarEstado();}catch(e){}st.textContent='Localização autorizada. Os eventos continuam ordenados por data e exibem a distância aproximada quando há coordenadas válidas.';render();},err=>{st.textContent='Não foi possível obter localização: '+(err.message||'permissão negada.');},{enableHighAccuracy:true,timeout:12000,maximumAge:60000});});
 
 async function aplicarEstadoInicial(){
  const params=new URLSearchParams(location.search);
- let estado={};try{estado=JSON.parse(localStorage.getItem('audesc_eventos_estado')||'{}')}catch(e){estado={}}
- const preferida=lerLocalizacaoPreferidaEventos();
- const urlTemLocal=params.has('pais')||params.has('uf');
- let aplicou=false;
- if(urlTemLocal){
-  const pais=params.get('pais')||'Brasil',uf=params.get('uf')||'';
-  if(paisFiltro.querySelector(`option[value="${CSS.escape(pais)}"]`)){paisFiltro.value=pais;preencherUnidadeAdministrativa(paisFiltro,ufFiltro,ufFiltroLabel);if(uf)ufFiltro.value=uf;aplicou=true;}
- }else if(preferida?.pais_codigo){
-  aplicou=ajustarFiltroPorCodigo(preferida.pais_codigo,preferida.unidade_codigo,preferida.unidade_nome);
-  if(aplicou)anunciarLocalizacaoEventos('Localização recuperada da sua preferência');
- }else if(localStorage.getItem('audesc_eventos_localizacao_confirmada')==='true'&&estado.pais){
-  paisFiltro.value=estado.pais;preencherUnidadeAdministrativa(paisFiltro,ufFiltro,ufFiltroLabel);if(estado.uf)ufFiltro.value=estado.uf;aplicou=true;
- }else{
-  const aproximada=await obterLocalizacaoAproximadaEventos();
-  if(aproximada?.pais_codigo){aplicou=ajustarFiltroPorCodigo(aproximada.pais_codigo,aproximada.unidade_codigo,aproximada.unidade_nome);if(aplicou)anunciarLocalizacaoEventos('Localização aproximada sugerida');}
- }
- if(!aplicou){paisFiltro.value='Brasil';preencherUnidadeAdministrativa(paisFiltro,ufFiltro,ufFiltroLabel);ufFiltro.value='DF';}
+ let estado={};try{estado=JSON.parse(localStorage.getItem('audesc_eventos_estado')||'{}')}catch(e){}
+ paisFiltro.value='';preencherUnidadeAdministrativa(paisFiltro,ufFiltro,ufFiltroLabel);
  const busca=params.get('busca')||estado.busca||'';
- const categorias=(params.get('categorias')||'').split(',').filter(Boolean);estado.categorias=categorias.length?categorias:(estado.categorias||[]);categoriasIniciais=[...estado.categorias];
- document.getElementById('busca').value=busca;salvarEstado();atualizarUrlFiltros();
+ const categorias=(params.get('categorias')||'').split(',').filter(Boolean);
+ categoriasIniciais=categorias.length?categorias:(estado.categorias||[]);
+ document.getElementById('busca').value=busca;salvarEstado();
+ await load();
+ if(localizacaoAlteradaPeloUsuario)return;
+ let aplicou=false;
+ if(params.has('pais')||params.has('uf')){
+  const pais=params.get('pais')||'',uf=params.get('uf')||'';
+  if([...paisFiltro.options].some(o=>o.value===pais)){
+   paisFiltro.value=pais;preencherUnidadeAdministrativa(paisFiltro,ufFiltro,ufFiltroLabel);
+   if([...ufFiltro.options].some(o=>o.value===uf))ufFiltro.value=uf;
+   aplicou=true;
+  }
+ }else{
+  document.getElementById('geoStatus').textContent='Identificando automaticamente sua localização aproximada...';
+  const resultado=await obterLocalizacaoAproximadaEventos();
+  if(resultado.cancelado)return;
+  aplicou=resultado.ok;
+  if(aplicou)anunciarLocalizacaoEventos('Localização aproximada identificada automaticamente');
+ }
+ if(!aplicou){paisFiltro.value='';preencherUnidadeAdministrativa(paisFiltro,ufFiltro,ufFiltroLabel);document.getElementById('geoStatus').textContent='Não foi possível identificar a localização por IP. Você pode selecionar país e unidade administrativa.';}
+ renderCategoriasFiltro(categoriasIniciais);salvarEstado();render();
 }
+
 let retornoFocoPendente=true;
 function focarEventoRetornoUmaVez(){
  if(!retornoFocoPendente)return;
@@ -251,7 +261,7 @@ render=function(){
  if(retornoFocoPendente)setTimeout(focarEventoRetornoUmaVez,0);
 };
 
-aplicarEstadoInicial().then(load);
+aplicarEstadoInicial();
 </script>
 <script src="data/audesc-paginas.js?v=2"></script>
 </body></html>

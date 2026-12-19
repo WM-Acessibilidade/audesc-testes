@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="pt-BR">
-<head><meta name="robots" content="noindex,nofollow"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://audesc-events-api-testes.onrender.com https://vdtwfqnjfqswliefwccx.supabase.co https://nominatim.openstreetmap.org; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdn.paddle.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: data: https://vdtwfqnjfqswliefwccx.supabase.co https://audesc-events-api-testes.onrender.com; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'">
+<head><meta name="robots" content="noindex,nofollow"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://audesc-events-api-testes.onrender.com https://vdtwfqnjfqswliefwccx.supabase.co https://nominatim.openstreetmap.org https://ipapi.co https://ipwho.is; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdn.paddle.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: data: https://vdtwfqnjfqswliefwccx.supabase.co https://audesc-events-api-testes.onrender.com; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>TESTES — Cadastrar evento — Audesc</title>
@@ -105,8 +105,8 @@ button.secondary{background:#555}button[disabled]{opacity:.55}.status{margin-top
 
 <h2>Local do evento</h2>
 <div class="grid">
-<div><label for="pais">País</label><select id="pais" name="pais">
-<option value="Brasil" selected>Brasil</option>
+<div><label for="pais">País</label><select id="pais" name="pais" required>
+<option value="" selected>Selecione o país</option><option value="Brasil">Brasil</option>
 <option value="Angola">Angola</option>
 <option value="Cabo Verde">Cabo Verde</option>
 <option value="Guiné-Bissau">Guiné-Bissau</option>
@@ -148,7 +148,6 @@ button.secondary{background:#555}button[disabled]{opacity:.55}.status{margin-top
 </main>
 
 <script src="data/paises-unidades.js"></script>
-<script src="data/paises-disponiveis.js"></script>
 <script src="data/servicos.js"></script>
 <script src="data/categorias-eventos.js"></script>
 <script src="data/classificacoes-etarias.js"></script>
@@ -156,6 +155,7 @@ button.secondary{background:#555}button[disabled]{opacity:.55}.status{margin-top
 <script src="data/formulario-schema.js"></script>
 <script src="data/regras-servicos.js"></script>
 <script src="data/config-registry.js"></script>
+<script src="data/localizacao-ip.js"></script>
 <script>
 const API_URL='https://audesc-events-api-testes.onrender.com';
 const SUPABASE_URL='https://vdtwfqnjfqswliefwccx.supabase.co';
@@ -269,15 +269,18 @@ async function carregarPaisesCentraisCadastro(){
   const r=await fetch(API_URL+'/paises-disponiveis');const j=await r.json().catch(()=>({}));
   if(!r.ok||!Array.isArray(j.paises))return;
   PAISES_CENTRAIS_CADASTRO=j.paises.filter(p=>p.habilitado!==false);
-  const atual=paisSelect.value||'Brasil';
+  if(PAISES_CENTRAIS_CADASTRO.length)window.AUDESC_LOCAIS?.definirPaisesHabilitados(PAISES_CENTRAIS_CADASTRO.map(p=>String(p.codigo_iso||p.codigo||'').toUpperCase()).filter(Boolean));
+  const atual=paisSelect.value||'';
   paisSelect.innerHTML='';
+  paisSelect.appendChild(criarOpcao('','Selecione o país'));
   PAISES_CENTRAIS_CADASTRO.forEach(p=>paisSelect.appendChild(criarOpcao(p.nome,p.nome)));
   paisSelect.appendChild(criarOpcao('Outros','Outros'));
-  paisSelect.value=[...paisSelect.options].some(o=>o.value===atual)?atual:'Brasil';
+  paisSelect.value=[...paisSelect.options].some(o=>o.value===atual)?atual:'';
  }catch(e){console.warn('Não foi possível carregar países disponíveis.',e)}
 }
 const unidadesAdministrativas = window.AUDESC_UNIDADES_ADMINISTRATIVAS || {};
 window.AUDESC_CONFIG?.localizacao.preencherPaises(paisSelect, paisSelect?.value || 'Brasil', {incluirEspeciais:true});
+{const select=paisSelect;select.insertBefore(criarOpcao('','Selecione o país'),select.firstChild);select.value='';}
 
 
 function criarOpcao(valor, texto){
@@ -298,9 +301,10 @@ function atualizarLocalizacao(){
 
  if(dados){
   if(ufContainer) ufContainer.classList.remove('hidden');
-  const resultadoUnidades = window.AUDESC_CONFIG?.localizacao.preencherUnidades(ufSelect, pais, dados.padrao || '', {incluirNacional:false});
+  const resultadoUnidades = window.AUDESC_CONFIG?.localizacao.preencherUnidades(ufSelect, pais, '', {incluirNacional:false});
   label.textContent = resultadoUnidades?.rotulo || dados.rotulo;
   ufSelect.disabled=false;
+  ufSelect.value='';
  }else{
   if(ufContainer) ufContainer.classList.remove('hidden');
   label.textContent = 'Unidade administrativa';
@@ -318,20 +322,28 @@ function atualizarLocalizacao(){
  aplicarLimitesTextoFormulario();
 }
 paisSelect.addEventListener('change',atualizarLocalizacao);
-carregarPaisesCentraisCadastro().then(()=>atualizarLocalizacao());
+const paisesCarregadosCadastro=carregarPaisesCentraisCadastro().then(()=>{const unidade=ufSelect.value;atualizarLocalizacao();if([...ufSelect.options].some(o=>o.value===unidade))ufSelect.value=unidade;});
 
 
 function setLocalizacaoStatus(msg, cls){const el=document.getElementById('localizacaoStatus'); if(!el)return; el.textContent=msg; el.className='status'+(cls?' '+cls:'');}
 function ajustarPaisUfPorCodigo(paisCodigo, ufCodigo, ufNome){
  const pais=(window.AUDESC_CONFIG?.localizacao.getPaises()||[]).find(p=>String(p.codigo).toLowerCase()===String(paisCodigo||'').toLowerCase())?.nome;
- if(pais && paisSelect){paisSelect.value=pais; atualizarLocalizacao();}
- if(ufCodigo && ufSelect && !ufSelect.disabled){
-  const codigo=String(ufCodigo).toUpperCase();
+ if(!pais||![...paisSelect.options].some(o=>o.value===pais))return {pais:'',unidade:''};
+ paisSelect.value=pais;atualizarLocalizacao();
+ if(ufSelect&&!ufSelect.disabled){
+  const codigo=String(ufCodigo||'').toUpperCase(),curto=codigo.split('-').pop();
   const nome=normalizarLocalComparacao(ufNome||'');
-  const opcao=[...ufSelect.options].find(o=>String(o.value).toUpperCase()===codigo || (nome && normalizarLocalComparacao(o.textContent)===nome));
-  if(opcao) ufSelect.value=opcao.value;
+  const opcao=[...ufSelect.options].find(o=>{
+   if(!o.value)return false;
+   const valor=String(o.value).toUpperCase(),texto=String(o.textContent||'').replace(/\\s*\\([^)]*\\)\\s*$/,'').trim();
+   const catalogo=String(window.AUDESC_LOCAIS?.codigoUnidade?.(pais,o.value,texto)||'').toUpperCase();
+   return (codigo&&(valor===codigo||valor===curto||catalogo===codigo||catalogo===curto))||(nome&&normalizarLocalComparacao(texto)===nome);
+  });
+  if(opcao)ufSelect.value=opcao.value;
  }
+ return {pais:paisSelect.value,unidade:ufSelect.value};
 }
+let localizacaoAlteradaPeloUsuarioCadastro=false;
 
 const CHAVE_LOCALIZACAO_PREFERIDA='audesc_localizacao_preferida';
 function lerLocalizacaoPreferida(){try{return JSON.parse(localStorage.getItem(CHAVE_LOCALIZACAO_PREFERIDA)||'null')}catch(e){return null}}
@@ -342,23 +354,25 @@ function salvarLocalizacaoPreferidaCadastro(fonte='manual'){
  localStorage.setItem(CHAVE_LOCALIZACAO_PREFERIDA,JSON.stringify({pais_codigo:paisCodigo,unidade_codigo:unidadeCodigo,pais_nome:pais,unidade_nome:textoSelecionado(ufSelect),fonte,confirmado_pelo_usuario:fonte!=='ip'}));
 }
 async function obterLocalizacaoAproximadaCadastro(){
- try{const r=await fetch(API_URL+'/localizacao-aproximada');const j=await r.json().catch(()=>({}));if(!r.ok||!j.ok)return null;return j.localizacao||null}catch(e){return null}
+ return window.AudescLocalizacaoIp.identificar({api:API_URL,cancelado:()=>localizacaoAlteradaPeloUsuarioCadastro,
+  aplicar:loc=>ajustarPaisUfPorCodigo(loc.pais_codigo,loc.unidade_codigo,loc.unidade_nome)});
 }
 async function inicializarLocalizacaoPreferidaCadastro(){
- const preferida=lerLocalizacaoPreferida();
- if(preferida?.pais_codigo){
-  ajustarPaisUfPorCodigo(preferida.pais_codigo,preferida.unidade_codigo,preferida.unidade_nome);
-  setLocalizacaoStatus('País e unidade administrativa recuperados da sua preferência. Confirme ou altere os dados do evento.','success');
-  return;
- }
- const aproximada=await obterLocalizacaoAproximadaCadastro();
- if(aproximada?.pais_codigo){
-  ajustarPaisUfPorCodigo(aproximada.pais_codigo,aproximada.unidade_codigo,aproximada.unidade_nome);
-  setLocalizacaoStatus('Localização aproximada sugerida: '+[textoSelecionado(ufSelect),paisSelect.value].filter(Boolean).join(', ')+'. Confirme ou altere os dados do evento.','success');
+ await paisesCarregadosCadastro;
+ if(localizacaoAlteradaPeloUsuarioCadastro)return;
+ setLocalizacaoStatus('Identificando automaticamente o país e a unidade administrativa por IP...','');
+ const resultado=await obterLocalizacaoAproximadaCadastro();
+ if(resultado.cancelado)return;
+ if(resultado.ok){
+  setLocalizacaoStatus('Localização aproximada sugerida: '+[textoSelecionado(ufSelect),paisSelect.value].filter(Boolean).join(', ')+'. '+(resultado.completa?'Confirme ou altere os dados do local do evento.':'Selecione a unidade administrativa do evento.'),'success');
+ }else{
+  paisSelect.value='';atualizarLocalizacao();
+  setLocalizacaoStatus('Não foi possível identificar a localização por IP. Selecione o país e a unidade administrativa do evento.','');
  }
 }
-paisSelect?.addEventListener('change',()=>salvarLocalizacaoPreferidaCadastro('manual'));
-ufSelect?.addEventListener('change',()=>salvarLocalizacaoPreferidaCadastro('manual'));
+
+paisSelect?.addEventListener('change',()=>{localizacaoAlteradaPeloUsuarioCadastro=true;salvarLocalizacaoPreferidaCadastro('manual');});
+ufSelect?.addEventListener('change',()=>{localizacaoAlteradaPeloUsuarioCadastro=true;salvarLocalizacaoPreferidaCadastro('manual');});
 
 async function reverseGeocode(lat, lon){
  const url='https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat='+encodeURIComponent(lat)+'&lon='+encodeURIComponent(lon)+'&accept-language=pt-BR';
@@ -464,6 +478,7 @@ async function confirmarAtualizacaoRegiaoCadastro(item,ctx){
  return window.confirm(`O local selecionado pertence a outra região.\n\nRegião atualmente selecionada: ${atual||'não informada'}.\nRegião do local: ${novo||'não informada'}.\n\nDeseja atualizar o país e a unidade administrativa para o local escolhido?`);
 }
 function aplicarRegiaoCadastro(item){
+ localizacaoAlteradaPeloUsuarioCadastro=true;
  const paisSel=document.getElementById('pais');if(item.pais_nome&&paisSel){const op=[...paisSel.options].find(o=>normalizarLocalComparacao(o.value)===normalizarLocalComparacao(item.pais_nome)||normalizarLocalComparacao(o.textContent)===normalizarLocalComparacao(item.pais_nome));if(op){paisSel.value=op.value;atualizarLocalizacao();}}
  const ufSel=document.getElementById('uf');if(ufSel&&!ufSel.disabled){const op=[...ufSel.options].find(o=>String(o.value).toUpperCase()===String(item.unidade_codigo||'').toUpperCase()||normalizarLocalComparacao(o.textContent)===normalizarLocalComparacao(item.unidade_nome));if(op)ufSel.value=op.value;}
  document.getElementById('local_pais_codigo').value=item.pais_codigo||'';document.getElementById('local_unidade_codigo').value=item.unidade_codigo||'';}
@@ -591,6 +606,7 @@ paisSelect?.addEventListener('change',fecharSugestoesLocal);
 ufSelect?.addEventListener('change',fecharSugestoesLocal);
 
 document.getElementById('usarMinhaLocalizacao')?.addEventListener('click',()=>{
+ localizacaoAlteradaPeloUsuarioCadastro=true;
  if(!navigator.geolocation){setLocalizacaoStatus('Este navegador não oferece localização por GPS.','error');return;}
  setLocalizacaoStatus('Solicitando permissão de localização...','');
  navigator.geolocation.getCurrentPosition(async pos=>{
@@ -679,6 +695,7 @@ document.getElementById('eventoForm').onsubmit=async(e)=>{
  data.pais_codigo=ctxLocalizacao.paisCodigo || '';
  data.unidade_codigo=ctxLocalizacao.unidadeCodigo || '';
  data.cidade='';
+ if(!data.pais){setStatus('status','Selecione o país do evento.','error');btn.disabled=false;return;}
  if(data.pais!=='Outros'&&!data.uf){setStatus('status','Selecione a unidade administrativa.','error');btn.disabled=false;return}
  
  const perfilServicos=window.AUDESC_CONFIG?.servicos.getRegras(data.servicos_solicitados)||{};
