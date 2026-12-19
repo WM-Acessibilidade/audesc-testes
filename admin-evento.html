@@ -946,7 +946,8 @@ async function deleteEvent(id,card){
   try{
     if(sessionStorage.getItem(ADMIN_RETURN_KEY)===String(id)) sessionStorage.removeItem(ADMIN_RETURN_KEY);
   }catch{}
-  status('status','Evento excluído definitivamente. Use “Voltar para o painel principal” para continuar.','success');
+  status('status','Evento excluído definitivamente. Voltando à lista de eventos...','success');
+  location.assign('admin.html');
 }
 
 function loadAdminSession(){try{const s=JSON.parse(sessionStorage.getItem(ADMIN_SESSION_KEY)||'null');if(s?.token)ADMIN_TOKEN=s.token}catch{}}function saveAdminSession(){sessionStorage.setItem(ADMIN_SESSION_KEY,JSON.stringify({token:ADMIN_TOKEN}))}async function entrarDetalhe(){ADMIN_TOKEN=ADMIN_TOKEN||document.getElementById('adminToken').value.trim();if(!ADMIN_TOKEN){status('loginStatus','Informe a senha.','error');return}status('loginStatus','Validando acesso administrativo...','');try{await carregarConfigFormularioAdmin();saveAdminSession();document.getElementById('loginPanel').style.display='none';document.getElementById('eventsPanel').style.display='block';await loadEvents()}catch(e){status('loginStatus','Não foi possível entrar: '+e.message,'error')}}document.getElementById('loginBtn').onclick=entrarDetalhe;document.getElementById('refreshBtn').onclick=loadEvents;document.querySelector('.toolbar').style.display='none';loadAdminSession();if(ADMIN_TOKEN)entrarDetalhe();
