@@ -37,7 +37,7 @@
           <input id="existingRoomCode" type="text" required aria-required="true">
         </label>
         <label class="field">
-          <span>Senha do evento</span>
+          <span>Senha da transmissão</span>
           <input id="eventPassword" type="password" required aria-required="true">
         </label>
       </div>
@@ -1399,7 +1399,7 @@
         return;
       }
       if (!eventPassword) {
-        C.setStatus('transmitterStatus', 'Status: informe a senha do evento.', 'warning');
+        C.setStatus('transmitterStatus', 'Status: informe a senha da transmissão.', 'warning');
         document.getElementById('eventPassword').focus();
         return;
       }
