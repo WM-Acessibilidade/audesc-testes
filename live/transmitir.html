@@ -6,6 +6,94 @@
   <title>TESTES — Audesc Ao Vivo — Transmitir</title>
   <link rel="stylesheet" href="live.css">
 <style>[data-audesc-guia][hidden]{display:none!important}</style>
+<style>
+
+/* Organização visual exclusiva das configurações do transmissor. */
+#settingsDetails > .collapse-body {
+  padding-top: 12px;
+}
+#settingsDetails .field {
+  gap: 6px;
+  margin: 10px 0;
+}
+#settingsDetails .field > span:has(> input[type="checkbox"]),
+#settingsDetails fieldset.field > label {
+  /* Mantém texto e controle em uma linha de leitura, sem itens flex separados. */
+  display: block;
+  min-height: 36px;
+  padding: 7px 0 7px 30px;
+  text-indent: -30px;
+  line-height: 1.4;
+  cursor: pointer;
+}
+#settingsDetails .field input[type="checkbox"],
+#settingsDetails .field input[type="radio"] {
+  display: inline-block;
+  vertical-align: middle;
+  width: 20px;
+  height: 20px;
+  min-height: 0;
+  padding: 0;
+  margin: 0 6px 0 0;
+  border: 0;
+  border-radius: 0;
+  accent-color: var(--primary);
+}
+#settingsDetails fieldset.field {
+  min-width: 0;
+  padding: 6px 12px 8px;
+  gap: 2px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+#settingsDetails fieldset.field > legend {
+  padding: 0 4px;
+  font-weight: 600;
+}
+#settingsDetails fieldset.field > br {
+  display: none;
+}
+#settingsDetails .field input[type="range"] {
+  width: 100%;
+  min-height: 36px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+#settingsDetails h3 {
+  margin: 0 0 10px;
+  font-size: 1.125rem;
+  line-height: 1.4;
+}
+#settingsDetails hr {
+  border: 0;
+  border-top: 1px solid var(--border);
+  margin: 18px 0 14px;
+}
+#settingsDetails .hint {
+  margin: 8px 0 12px;
+  line-height: 1.45;
+}
+#settingsDetails button {
+  max-width: 100%;
+  margin: 4px 0 6px;
+  line-height: 1.35;
+}
+#settingsDetails .status {
+  margin-top: 8px;
+}
+#settingsDetails #audioStateBox {
+  white-space: normal;
+}
+#settingsDetails #audioStateBox > p {
+  margin: 0 0 6px;
+}
+#settingsDetails #audioStateBox > p:last-child {
+  margin-bottom: 0;
+}
+</style>
 </head>
 <body><aside aria-label="Ambiente de testes" style="padding:12px;background:#fff3b0;color:#111;border:2px solid #333;font:1rem system-ui"><strong>AUDESC — AMBIENTE DE TESTES.</strong> Use somente dados fictícios e a senha exclusiva de testes. Pagamentos, e-mails e transmissão ao vivo ainda não estão habilitados.</aside>
 <div style="margin:16px 16px 0 16px;">
@@ -22,7 +110,7 @@
   <div id="receivedMessageAnnouncement" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
   <section id="step-form" class="screen-step active">
     <section class="panel">
-      <h2>Entrar como audiodescritor(a)</h2>
+      <h2>Entrar como audiodescritor</h2>
       <div class="grid two">
         <label class="field">
           <span>Nome do evento (opcional)</span>
@@ -109,52 +197,51 @@
     <details class="collapse" id="settingsDetails">
       <summary>Configurações</summary>
       <div class="collapse-body">
-        <label class="field">
+        <label class="field" for="soundAlertEnabled">
           <span>
-            <input id="soundAlertEnabled" type="checkbox" checked>
-            Ativar alerta sonoro para mensagens recebidas
+            <input id="soundAlertEnabled" type="checkbox" checked aria-labelledby="soundAlertEnabled-label"> <span id="soundAlertEnabled-label" aria-hidden="true">Ativar alerta sonoro para mensagens recebidas</span>
           </span>
         </label>
         <button id="testSoundAlertBtn" class="ghost" type="button">Testar alerta sonoro</button>
-        <label class="field">
+        <label class="field" for="announceReceivedMessages">
           <span>
-            <input id="announceReceivedMessages" type="checkbox" checked>
-            Anunciar mensagens recebidas automaticamente
+            <input id="announceReceivedMessages" type="checkbox" checked aria-labelledby="announceReceivedMessages-label"> <span id="announceReceivedMessages-label" aria-hidden="true">Anunciar mensagens recebidas automaticamente</span>
           </span>
         </label>
 
-        <label class="field">
+        <label class="field" for="blockMessagesEnabled">
           <span>
-            <input id="blockMessagesEnabled" type="checkbox">
-            Bloquear mensagens
+            <input id="blockMessagesEnabled" type="checkbox" aria-labelledby="blockMessagesEnabled-label"> <span id="blockMessagesEnabled-label" aria-hidden="true">Bloquear mensagens</span>
           </span>
         </label>
-        <p class="hint">Ao marcar esta opção, os ouvintes serão avisados da indisponibilidade do audiodescritor(a) para interagir com mensagens no momento.</p>
+        <p class="hint">Ao marcar esta opção, os ouvintes serão avisados da indisponibilidade do audiodescritor para interagir com mensagens no momento.</p>
 
         <hr aria-hidden="true">
         <section aria-labelledby="translationPilotTitle">
           <h3 id="translationPilotTitle">Tradução automática — piloto</h3>
           <p class="hint">Somente testes com conteúdo fictício. O áudio será processado pelo Google e poderá ser usado para melhorar seus produtos. Pode haver erros e atraso. Cada canal tem duração máxima de 15 minutos.</p>
-          <label><input id="translationPilotEnabled" type="checkbox" disabled> Permitir tradução automática nesta transmissão</label>
-          <fieldset id="translationPilotLanguages" disabled><legend>Idiomas disponíveis aos ouvintes</legend>
-            <label><input type="checkbox" value="es" checked> Espanhol</label>
-            <label><input type="checkbox" value="en" checked> Inglês</label>
-            <label><input type="checkbox" value="fr" checked> Francês</label>
+          <label class="field" for="translationPilotEnabled"><span><input id="translationPilotEnabled" type="checkbox" disabled aria-labelledby="translationPilotEnabled-label"> <span id="translationPilotEnabled-label" aria-hidden="true">Permitir tradução automática nesta transmissão</span></span></label>
+          <fieldset class="field" id="translationPilotLanguages" disabled><legend>Idiomas disponíveis aos ouvintes</legend>
+            <label for="translationPilotLanguage-es"><input id="translationPilotLanguage-es" type="checkbox" value="es" checked aria-labelledby="translationPilotLanguage-es-label"> <span id="translationPilotLanguage-es-label" aria-hidden="true">Espanhol</span></label>
+            <label for="translationPilotLanguage-en"><input id="translationPilotLanguage-en" type="checkbox" value="en" checked aria-labelledby="translationPilotLanguage-en-label"> <span id="translationPilotLanguage-en-label" aria-hidden="true">Inglês</span></label>
+            <label for="translationPilotLanguage-fr"><input id="translationPilotLanguage-fr" type="checkbox" value="fr" checked aria-labelledby="translationPilotLanguage-fr-label"> <span id="translationPilotLanguage-fr-label" aria-hidden="true">Francês</span></label>
           </fieldset>
           <button id="translationPilotStop" class="secondary" type="button">Interromper todas as traduções</button>
           <p id="translationPilotStatus" role="status" aria-live="polite">Verificando disponibilidade do piloto.</p>
         </section>
         <h3>Fontes de áudio</h3>
-        <label class="field">
-          <span><input id="lowLatencyEnabled" type="checkbox" aria-describedby="lowLatencyHint"> Ativar baixa latência do microfone</span>
+        <label class="field" for="lowLatencyEnabled">
+          <span>
+            <input id="lowLatencyEnabled" type="checkbox" aria-describedby="lowLatencyHint" aria-labelledby="lowLatencyEnabled-label"> <span id="lowLatencyEnabled-label" aria-hidden="true">Ativar baixa latência do microfone</span>
+          </span>
         </label>
         <p class="hint" id="lowLatencyHint">Use se perceber muito atraso. Solicita menor atraso na captura do microfone, quando o navegador permitir. Não garante redução do atraso total. Não se aplica ao áudio do computador.</p>
         <div id="lowLatencyStatus" class="status" role="status" aria-live="polite" aria-atomic="true">Baixa latência desativada.</div>
         <fieldset class="field">
           <legend>Modo de transmissão de áudio</legend>
-          <label><input type="radio" name="audioSourceMode" value="microphone" checked> Apenas microfone</label><br>
-          <label><input type="radio" name="audioSourceMode" value="computer"> Apenas áudio do computador</label><br>
-          <label><input type="radio" name="audioSourceMode" value="mixed"> Microfone + áudio do computador</label>
+          <label for="audioSourceMode-microphone"><input id="audioSourceMode-microphone" type="radio" name="audioSourceMode" value="microphone" checked aria-labelledby="audioSourceMode-microphone-label"> <span id="audioSourceMode-microphone-label" aria-hidden="true">Apenas microfone</span></label><br>
+          <label for="audioSourceMode-computer"><input id="audioSourceMode-computer" type="radio" name="audioSourceMode" value="computer" aria-labelledby="audioSourceMode-computer-label"> <span id="audioSourceMode-computer-label" aria-hidden="true">Apenas áudio do computador</span></label><br>
+          <label for="audioSourceMode-mixed"><input id="audioSourceMode-mixed" type="radio" name="audioSourceMode" value="mixed" aria-labelledby="audioSourceMode-mixed-label"> <span id="audioSourceMode-mixed-label" aria-hidden="true">Microfone + áudio do computador</span></label>
         </fieldset>
 
         <label class="field" id="microphoneSelectField">
@@ -192,10 +279,9 @@
           <input id="computerVolumeControl" type="range" min="0" max="200" value="100">
         </label>
 
-        <label class="field">
+        <label class="field" for="monitorAudioEnabled">
           <span>
-            <input id="monitorAudioEnabled" type="checkbox">
-            Monitorar meu áudio
+            <input id="monitorAudioEnabled" type="checkbox" aria-labelledby="monitorAudioEnabled-label"> <span id="monitorAudioEnabled-label" aria-hidden="true">Monitorar meu áudio</span>
           </span>
         </label>
         <audio id="audioMonitor" hidden aria-hidden="true" playsinline></audio>
@@ -453,16 +539,16 @@
           await broadcastPayload({
             type: 'messages-blocked-state',
             blocked: true,
-            text: 'Audiodescritor(a) está indisponível para mensagens nesse momento.'
+            text: 'Audiodescritor está indisponível para mensagens nesse momento.'
           });
-          addMessage('Você', 'Aviso enviado aos ouvintes: Audiodescritor(a) está indisponível para mensagens nesse momento.');
+          addMessage('Você', 'Aviso enviado aos ouvintes: Audiodescritor está indisponível para mensagens nesse momento.');
         } else {
           await broadcastPayload({
             type: 'messages-blocked-state',
             blocked: false,
-            text: 'Audiodescritor(a) disponível para mensagens.'
+            text: 'Audiodescritor disponível para mensagens.'
           });
-          addMessage('Você', 'Aviso enviado aos ouvintes: Audiodescritor(a) disponível para mensagens.');
+          addMessage('Você', 'Aviso enviado aos ouvintes: Audiodescritor disponível para mensagens.');
         }
       });
     }
@@ -1285,7 +1371,7 @@
         broadcastPayload({
           type: 'messages-blocked-state',
           blocked: true,
-          text: 'Audiodescritor(a) está indisponível para mensagens nesse momento.'
+          text: 'Audiodescritor está indisponível para mensagens nesse momento.'
         }, [fromIdentity]);
         return;
       }
@@ -1342,7 +1428,7 @@
 
     if (anotherTransmitterDetected) {
       if (isAdminAccess) {
-        const assumir = window.confirm('Já existe um audiodescritor(a) ativo nesta sala. Deseja assumir a transmissão como administrador? O transmissor atual poderá ser desconectado.');
+        const assumir = window.confirm('Já existe um audiodescritor ativo nesta sala. Deseja assumir a transmissão como administrador? O transmissor atual poderá ser desconectado.');
         if (!assumir) {
           activeSession = false;
           try { room.disconnect(); } catch (e) {}
@@ -1356,7 +1442,7 @@
         activeSession = false;
         try { room.disconnect(); } catch (e) {}
         room = null;
-        C.setStatus('transmitterStatus', 'Status: já existe um audiodescritor(a) ativo nesta sala. Para assumir a transmissão, é necessário que o audiodescritor(a) atual encerre a própria transmissão.', 'warning');
+        C.setStatus('transmitterStatus', 'Status: já existe um audiodescritor ativo nesta sala. Para assumir a transmissão, é necessário que o audiodescritor atual encerre a própria transmissão.', 'warning');
         C.setStatus('diagnosticBox', 'entrada bloqueada para evitar dois transmissores na mesma sala.', 'warning');
         return;
       }
