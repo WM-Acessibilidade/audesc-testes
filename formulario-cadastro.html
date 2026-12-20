@@ -40,6 +40,28 @@ button{margin:12px 8px 0 0;padding:10px 14px;border:0;border-radius:8px;cursor:p
 <button type="button" id="salvarPaises">Salvar países disponíveis</button><div id="statusPaises" class="status" role="status" aria-live="polite">Catálogo ainda não carregado.</div>
 </div></section>
 
+<section class="panel hidden" id="limiteEventosPanel" aria-labelledby="limiteEventosTitulo">
+<h2 id="limiteEventosTitulo">Limite de eventos sem liberação</h2>
+<p class="small">O limite se aplica somente a novos cadastros feitos pelo usuário. Eventos liberados, excluídos e rascunhos administrativos não são contabilizados. As exceções por e-mail prevalecem sobre o padrão.</p>
+<fieldset id="limiteEventosCampos" disabled>
+<legend>Limite padrão</legend>
+<label for="limiteEventosPadrao">Número máximo de eventos sem liberação</label>
+<input id="limiteEventosPadrao" type="number" min="0" max="2147483647" step="1" value="3">
+<label class="check" for="limiteEventosPadraoIlimitado"><input id="limiteEventosPadraoIlimitado" type="checkbox">Sem limite</label>
+<h3>Limites personalizados por e-mail</h3>
+<p class="small">Informe o e-mail para incluir uma exceção ou alterar uma já cadastrada. Ao remover a exceção, o usuário volta ao limite padrão.</p>
+<label for="limiteEventosEmail">E-mail do usuário</label><input id="limiteEventosEmail" type="email" maxlength="254" autocomplete="off">
+<label for="limiteEventosIndividual">Limite personalizado</label><input id="limiteEventosIndividual" type="number" min="0" max="2147483647" step="1" value="3">
+<label class="check" for="limiteEventosIndividualIlimitado"><input id="limiteEventosIndividualIlimitado" type="checkbox">Sem limite para este e-mail</label>
+<button id="limiteEventosAdicionar" type="button" class="secondary">Aplicar exceção na lista</button>
+<h3>Exceções cadastradas</h3>
+<ul id="limiteEventosLista"></ul>
+<button type="button" id="limiteEventosSalvar">Salvar configurações de limite</button>
+</fieldset>
+<button type="button" id="limiteEventosRecarregar" class="secondary">Recarregar configurações de limite</button>
+<div id="limiteEventosStatus" class="status" role="status" aria-live="polite" aria-atomic="true" tabindex="-1">Aguardando carregamento.</div>
+</section>
+
 <section class="panel hidden" id="configPanel">
 <h2>Local da regra</h2>
 <p class="small">Escolha o país e a unidade administrativa. Se não houver regra específica para esse local, valem as configurações padrão.</p>

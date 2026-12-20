@@ -468,6 +468,85 @@
     }
   };
 
+  const LimitesEventos = (() => {
+    const el=id=>document.getElementById('limiteEventos'+id);
+    let excecoes=new Map();
+    let carregado=false;
+    let ocupado=false;
+    function status(texto,classe='',focus=false){
+      el('Status').textContent=texto;
+      el('Status').className='status '+classe;
+      if(focus)el('Status').focus();
+    }
+    function sincronizar(){
+      el('Campos').disabled=!carregado||ocupado;
+      el('Padrao').disabled=el('PadraoIlimitado').checked;
+      el('Individual').disabled=el('IndividualIlimitado').checked;
+      el('Recarregar').disabled=ocupado;
+    }
+    function numero(input,semLimite){
+      if(semLimite.checked)return null;
+      const n=input.valueAsNumber;
+      if(!input.checkValidity()||!Number.isInteger(n)||n<0||n>2147483647)throw new Error('Informe um limite inteiro não negativo ou marque Sem limite.');
+      return n;
+    }
+    function textoLimite(valor){return valor===null?'Sem limite':String(valor);}
+    function render(){
+      const lista=el('Lista');lista.replaceChildren();
+      const itens=[...excecoes.entries()].sort(([a],[b])=>a.localeCompare(b,'pt-BR'));
+      if(!itens.length){const li=document.createElement('li');li.textContent='Nenhuma exceção cadastrada.';lista.append(li);return;}
+      for(const [email,limite] of itens){
+        const li=document.createElement('li');
+        const texto=document.createElement('span');texto.textContent=email+' — '+textoLimite(limite);
+        const editar=document.createElement('button');editar.type='button';editar.className='secondary';editar.textContent='Editar';editar.setAttribute('aria-label','Editar limite de '+email);
+        editar.onclick=()=>{el('Email').value=email;el('IndividualIlimitado').checked=limite===null;el('Individual').value=limite===null?'3':String(limite);sincronizar();el('Email').focus();};
+        const remover=document.createElement('button');remover.type='button';remover.className='secondary';remover.textContent='Remover';remover.setAttribute('aria-label','Remover exceção de '+email);
+        remover.onclick=()=>{excecoes.delete(email);render();status('Exceção removida da lista. Salve as configurações para aplicar o limite padrão.', '',true);};
+        li.append(texto,document.createTextNode(' '),editar,remover);lista.append(li);
+      }
+    }
+    function aplicarConfig(config){
+      el('PadraoIlimitado').checked=config.limite_padrao===null;
+      el('Padrao').value=config.limite_padrao===null?'3':String(config.limite_padrao);
+      excecoes=new Map(Object.entries(config.excecoes||{}));render();
+    }
+    async function carregar(){
+      ocupado=true;carregado=false;sincronizar();status('Carregando configurações de limite.');
+      try{
+        const r=await Api.requisitar('/admin/limite-eventos-pendentes');
+        aplicarConfig(r.config);carregado=true;status('Configurações de limite carregadas.','success');
+      }catch(e){status('Não foi possível carregar os limites: '+e.message,'error');}
+      finally{ocupado=false;sincronizar();}
+    }
+    function adicionar(){
+      try{
+        const email=el('Email').value.trim().toLowerCase();
+        if(!email||!el('Email').checkValidity()||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))throw new Error('Informe um e-mail válido.');
+        const limite=numero(el('Individual'),el('IndividualIlimitado'));
+        excecoes.set(email,limite);render();el('Email').value='';
+        status('Exceção incluída ou atualizada na lista. Salve as configurações para aplicar a mudança.','',true);
+      }catch(e){status(e.message,'error',true);}
+    }
+    async function salvar(){
+      try{
+        if(!carregado||ocupado)return;
+        const config={limite_padrao:numero(el('Padrao'),el('PadraoIlimitado')),excecoes:Object.fromEntries(excecoes)};
+        ocupado=true;sincronizar();status('Salvando configurações de limite.');
+        const r=await Api.requisitar('/admin/limite-eventos-pendentes',{method:'PUT',body:JSON.stringify({config})});
+        aplicarConfig(r.config);status('Configurações de limite salvas.','success',true);
+      }catch(e){status('Erro: '+e.message,'error',true);}
+      finally{ocupado=false;sincronizar();}
+    }
+    function iniciar(){
+      el('PadraoIlimitado').onchange=sincronizar;
+      el('IndividualIlimitado').onchange=sincronizar;
+      el('Adicionar').onclick=adicionar;
+      el('Salvar').onclick=salvar;
+      el('Recarregar').onclick=carregar;
+    }
+    return {iniciar,carregar};
+  })();
+
   const Eventos = {
     iniciar() {
       Elementos.loginBtn.onclick = async () => {
@@ -483,6 +562,8 @@
         Localizacao.preencherPaises();
         try {
           await Persistencia.carregar();
+          document.getElementById('limiteEventosPanel').classList.remove('hidden');
+          await LimitesEventos.carregar();
           Elementos.loginStatus.textContent = 'Acesso administrativo confirmado.';
         } catch (erro) {
           Util.setStatus('Erro: ' + erro.message, 'error');
@@ -490,6 +571,7 @@
             Elementos.loginPanel.classList.remove('hidden');
             Elementos.configPanel.classList.add('hidden');
             Elementos.paisesPanel.classList.add('hidden');
+            document.getElementById('limiteEventosPanel').classList.add('hidden');
             Elementos.loginStatus.textContent = erro.message;
             Elementos.loginStatus.className = 'status error';
           }
@@ -523,5 +605,6 @@
     }
   };
 
+  LimitesEventos.iniciar();
   Eventos.iniciar();
 }());

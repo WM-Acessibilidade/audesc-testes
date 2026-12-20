@@ -710,7 +710,7 @@ document.getElementById('eventoForm').onsubmit=async(e)=>{
  // Enviar data/hora local exatamente como digitada; o backend converte usando o timezone do evento.
  try{
   const r=await fetch(API_URL+'/criar-evento',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+accessToken},body:JSON.stringify(data)});
-  const j=await r.json();if(!r.ok)throw new Error(j.error||'Erro ao enviar solicitação.');
+  const j=await r.json();if(!r.ok){if(j.code==='LIMITE_EVENTOS_SEM_LIBERACAO'){setStatus('status',j.error,'error');document.getElementById('status').focus();return;}throw new Error(j.error||'Erro ao enviar solicitação.');}
   if(imagemEventoArquivo&&j.evento?.id) await enviarImagemEventoCadastro(j.evento.id);
   const status = document.getElementById('status');
   status.className = 'status success';
