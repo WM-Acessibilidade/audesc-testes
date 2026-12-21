@@ -13,7 +13,7 @@ button{padding:12px 16px;font-size:1rem;cursor:pointer;border-radius:8px;border:
 .success{border-color:#237a3b;background:#e8f6ec}.error{border-color:#a40000;background:#fff0f0}
 </style>
 </head>
-<body><aside aria-label="Ambiente de testes" style="padding:12px;background:#fff3b0;color:#111;border:2px solid #333;font:1rem system-ui"><strong>AUDESC — AMBIENTE DE TESTES.</strong> Use somente dados fictícios e a senha exclusiva de testes. Pagamentos, e-mails e transmissão ao vivo ainda não estão habilitados.</aside>
+<body><aside aria-label="Ambiente de testes" style="padding:12px;background:#fff3b0;color:#111;border:2px solid #333;font:1rem system-ui"><strong>AUDESC — AMBIENTE DE TESTES.</strong> Use somente dados fictícios e a senha exclusiva de testes. As cobranças pelo Asaas Sandbox são simulações e não movimentam dinheiro.</aside>
 <h1>Pagamento do evento</h1>
 <p><a href="meus-eventos.html">Voltar para Meus Eventos</a></p>
 <div id="status" class="msg">Carregando dados do evento...</div>
@@ -201,6 +201,7 @@ function renderEvento(ev){
    <input id="cupomInput" type="text" value="${calculoAtual?.cupom_codigo||''}" placeholder="Digite o cupom, se houver">
    <br>
    <button type="button" onclick="aplicarCupom()">Aplicar cupom</button>
+   ${gatewayPagamento()==='asaas'?'<label for="asaasBillingType">Forma de pagamento no Sandbox</label> <select id="asaasBillingType"><option value="">Pix e cartão</option><option value="PIX">Somente Pix</option><option value="CREDIT_CARD">Somente cartão de crédito</option></select><br>':''}
    <button type="button" onclick="pagar()">Pagar agora</button>
   </div>`))}
  </section>`;
@@ -219,6 +220,7 @@ async function pagar(){
  }
 
  if(pagamentoBloqueadoPorAgenda(eventoAtual)){setMsg(mensagemAgenda(eventoAtual),'');return;}
+ const asaasBillingType=document.getElementById('asaasBillingType')?.value||'';
  const cupomAtual=(document.getElementById('cupomInput')?.value||calculoAtual?.cupom_codigo||'').trim();
  try{ await calcularPagamento(cupomAtual); }catch(e){ setMsg('Cupom inválido: '+(e.message||'não foi possível aplicar.'),'error'); return; }
  if(window.AudescCobrancaPagamento.manual(calculoAtual)){renderEvento(eventoAtual);setMsg('Confira abaixo as informações de cobrança deste evento.','');return;}
@@ -230,7 +232,7 @@ async function pagar(){
   try{
    const r=await fetch(API+'/pagamentos/asaas/checkout',{method:'POST',
     headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token},
-    body:JSON.stringify({evento_id:eventoAtual.id,cupom:cupomAtual})});
+    body:JSON.stringify({evento_id:eventoAtual.id,cupom:cupomAtual,...(asaasBillingType?{billing_type:asaasBillingType}:{})})});
    const result=await r.json();
    if(!r.ok)throw Error(result.error||'Falha ao iniciar a simulação.');
    const url=new URL(result.checkout_url);
