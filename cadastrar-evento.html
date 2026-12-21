@@ -51,9 +51,9 @@ button.secondary{background:#555}button[disabled]{opacity:.55}.status{margin-top
 <form id="eventoForm">
 <h2>Dados do evento</h2>
 <label for="titulo_original">Nome do evento</label>
-<input id="titulo_original" name="titulo_original" type="text" required maxlength="150" minlength="10" aria-describedby="titulo_original_contador"><div id="titulo_original_contador" class="small" role="status" aria-live="polite">0 de 150 caracteres utilizados.</div>
+<input id="titulo_original" name="titulo_original" type="text" required maxlength="150" minlength="10" aria-describedby="titulo_original_limites titulo_original_contador"><p id="titulo_original_limites" class="small">Use de 10 a 150 caracteres.</p><div id="titulo_original_contador" class="small" role="status" aria-live="polite">0 de 150 caracteres utilizados.</div>
 <label for="descricao_original">Descrição do evento</label>
-<textarea id="descricao_original" name="descricao_original" maxlength="1500" minlength="100" aria-describedby="descricao_original_contador"></textarea><div id="descricao_original_contador" class="small" role="status" aria-live="polite">0 de 1500 caracteres utilizados.</div>
+<textarea id="descricao_original" name="descricao_original" maxlength="1500" minlength="100" aria-describedby="descricao_original_limites descricao_original_contador"></textarea><p id="descricao_original_limites" class="small">Se preencher a descrição, use de 100 a 1500 caracteres.</p><div id="descricao_original_contador" class="small" role="status" aria-live="polite">0 de 1500 caracteres utilizados.</div>
 <div id="imagemEventoBox"><fieldset><legend>Imagem do evento</legend><p class="small">Opcional. Selecione uma foto, cartaz ou logotipo em JPEG, PNG ou WebP. Também é possível arrastar o arquivo para a área abaixo.</p><div id="imagemDropZone" tabindex="0" role="group" aria-label="Área para selecionar ou arrastar imagem do evento" style="border:2px dashed #888;border-radius:10px;padding:14px;margin-top:8px"><label for="imagem_evento_arquivo">Selecionar imagem</label><input id="imagem_evento_arquivo" type="file" accept="image/jpeg,image/png,image/webp"><p class="small">Tamanho máximo: 1,5 MB.</p></div><div id="imagemPreviewBox" class="hidden"><p><strong>Pré-visualização</strong></p><img id="imagemPreview" alt="" style="max-width:100%;max-height:300px;object-fit:contain;border:1px solid #ccc;border-radius:8px"></div><label for="imagem_evento_alt">Texto alternativo da imagem</label><input id="imagem_evento_alt" type="text" maxlength="300" aria-describedby="imagemAltAjuda"><p id="imagemAltAjuda" class="small">Descreva de forma curta e objetiva o conteúdo essencial da imagem. Se precisar de uma descrição longa, use a descrição do evento.</p><button id="removerImagemSelecionada" type="button" class="secondary hidden">Remover imagem selecionada</button></fieldset></div>
 <div id="categoriaEventoBox"><label for="categoria_evento">Categoria do evento</label><select id="categoria_evento" name="categoria_evento"></select></div>
 <div id="classificacaoEtariaBox"><label for="classificacao_etaria">Classificação etária</label><select id="classificacao_etaria" name="classificacao_etaria"></select></div>
@@ -794,11 +794,21 @@ function aplicarLimiteCampo(id, cfg, rotulo){
  const minimo=Number(cfg?.minimo||0), maximo=Number(cfg?.maximo||0);
  if(cfg?.limitarMaximo!==false && maximo>0) el.setAttribute('maxlength', String(maximo)); else el.removeAttribute('maxlength');
  if(cfg?.limitarMinimo!==false && minimo>0) el.setAttribute('minlength', String(minimo)); else el.removeAttribute('minlength');
+ const ajuda=document.getElementById(id+'_limites');
+ const temMinimo=cfg?.limitarMinimo!==false && minimo>0;
+ const temMaximo=cfg?.limitarMaximo!==false && maximo>0;
+ if(ajuda){
+  const inicio=id==='descricao_original' && !camposConfigFormulario().descricao_original?.obrigatorio
+   ? 'Se preencher a descrição, use' : 'Use';
+  ajuda.textContent=temMinimo && temMaximo ? `${inicio} de ${minimo} a ${maximo} caracteres.`
+   : temMinimo ? `${inicio} pelo menos ${minimo} caracteres.`
+   : temMaximo ? `${inicio} até ${maximo} caracteres.` : '';
+  ajuda.hidden=!ajuda.textContent;
+ }
  function atualizar(){
   const n=el.value.length;
-  let msg = cfg?.limitarMaximo!==false && maximo>0 ? `${n} de ${maximo} caracteres utilizados.` : `${n} caracteres utilizados.`;
-  if(cfg?.limitarMinimo!==false && minimo>0 && n>0 && n<minimo) msg += ` Mínimo recomendado: ${minimo}.`;
-  if(contador) contador.textContent=msg;
+  const msg = temMaximo ? `${n} de ${maximo} caracteres utilizados.` : `${n} caracteres utilizados.`;
+  if(contador && contador.textContent!==msg) contador.textContent=msg;
  }
  el.oninput=atualizar; atualizar();
 }
