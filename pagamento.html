@@ -183,7 +183,7 @@ function renderEvento(ev){
   <p><strong>País:</strong> ${t(ev.pais)}</p>
   <p><strong>Unidade administrativa:</strong> ${t(ev.uf)}</p>
   ${usaTransmissao?`<p><strong>Sala:</strong> ${t(ev.sala_codigo)}</p><p><strong>Senha do transmissor:</strong> ${t(ev.senha_transmissor)}</p>`:''}
-  ${!cobrancaManual?`<p><strong>Gateway de pagamento:</strong> ${gatewayPagamento()==='mercadopago'?'Mercado Pago':'Paddle'}</p>`:''}
+  ${!cobrancaManual?`<p><strong>Gateway de pagamento:</strong> ${gatewayPagamento()==='asaas'?'Asaas Sandbox':gatewayPagamento()==='mercadopago'?'Mercado Pago':'Paddle'}</p>`:''}
   ${calculoAtual&&!cobrancaManual?`
   ${resumoPacote}
   ${detalhesValores}
@@ -223,6 +223,23 @@ async function pagar(){
  try{ await calcularPagamento(cupomAtual); }catch(e){ setMsg('Cupom inválido: '+(e.message||'não foi possível aplicar.'),'error'); return; }
  if(window.AudescCobrancaPagamento.manual(calculoAtual)){renderEvento(eventoAtual);setMsg('Confira abaixo as informações de cobrança deste evento.','');return;}
  const gateway = gatewayPagamento();
+ if(gateway==='asaas'){
+  if(pagamentoIniciado)return;
+  pagamentoIniciado=true;
+  setMsg('Preparando simulação no Asaas Sandbox. Use apenas dados fictícios.','');
+  try{
+   const r=await fetch(API+'/pagamentos/asaas/checkout',{method:'POST',
+    headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token},
+    body:JSON.stringify({evento_id:eventoAtual.id,cupom:cupomAtual})});
+   const result=await r.json();
+   if(!r.ok)throw Error(result.error||'Falha ao iniciar a simulação.');
+   const url=new URL(result.checkout_url);
+   if(url.origin!=='https://sandbox.asaas.com')throw Error('Destino de teste inválido.');
+   location.assign(url.href);
+  }catch(e){pagamentoIniciado=false;setMsg(e.message,'error');}
+  return;
+ }
+
 
  if(gateway === 'mercadopago'){
   setMsg('Criando pagamento seguro no Mercado Pago...', '');
