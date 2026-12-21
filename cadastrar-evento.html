@@ -94,9 +94,9 @@ button.secondary{background:#555}button[disabled]{opacity:.55}.status{margin-top
 <div id="modalidadeEventoBox"><label for="modalidade_evento">Modalidade do evento</label><select id="modalidade_evento" name="modalidade_evento">
 <option value="presencial">Presencial</option><option value="distancia">Transmissão a distância</option><option value="hibrido">Presencial e transmissão a distância</option>
 </select></div>
-<div id="abrangenciaDivulgacaoBox" class="hidden"><label for="abrangencia_divulgacao">Abrangência da divulgação</label><select id="abrangencia_divulgacao" name="abrangencia_divulgacao">
+<div id="abrangenciaDivulgacaoBox" class="hidden"><label for="abrangencia_divulgacao">Abrangência da divulgação</label><select id="abrangencia_divulgacao" name="abrangencia_divulgacao" aria-describedby="abrangencia_divulgacao_ajuda">
 <option value="">Selecione</option><option value="nacional">Nacional</option><option value="internacional">Internacional</option>
-</select></div>
+</select><p id="abrangencia_divulgacao_ajuda" class="small">Escolha onde o evento poderá ser divulgado no Audesc. Esta opção não muda a visibilidade do evento nem define onde o profissional atende.</p></div>
 </div>
 <div id="paisesDivulgacaoBox" class="hidden">
 <button type="button" id="alternarPaisesDivulgacao" aria-expanded="false" aria-controls="paisesDivulgacaoPainel">Países de divulgação</button>
@@ -636,7 +636,19 @@ const alternarPaisesDivulgacao=document.getElementById('alternarPaisesDivulgacao
 function paisesDivulgacaoSelecionados(){return [...document.querySelectorAll('input[name="paises_divulgacao"]:checked')].map(i=>i.value);}
 function renderizarPaisesDivulgacao(selecionados=[]){const box=document.getElementById('paisesDivulgacaoOpcoes');if(!box)return;const set=new Set(selecionados);box.innerHTML=(window.AUDESC_MODALIDADES_EVENTO?.paisesDivulgacao()||[]).map(p=>`<label class="check"><input type="checkbox" name="paises_divulgacao" value="${p}" ${set.has(p)?'checked':''}> ${p}</label>`).join('');box.querySelectorAll('input').forEach(i=>i.addEventListener('change',atualizarRotuloPaises));atualizarRotuloPaises();}
 function atualizarRotuloPaises(){const n=paisesDivulgacaoSelecionados().length;if(alternarPaisesDivulgacao)alternarPaisesDivulgacao.textContent=n?`Países de divulgação (${n})`:'Países de divulgação';}
-function atualizarModalidade(){const tem=window.AUDESC_MODALIDADES_EVENTO?.temTransmissao(modalidadeSelect?.value);abrangenciaBox?.classList.toggle('hidden',!tem);if(abrangenciaSelect){abrangenciaSelect.disabled=!tem;abrangenciaSelect.required=!!tem;if(!tem)abrangenciaSelect.value='';}const internacional=tem&&abrangenciaSelect?.value==='internacional';paisesDivulgacaoBox?.classList.toggle('hidden',!internacional);document.querySelectorAll('input[name="paises_divulgacao"]').forEach(i=>i.disabled=!internacional);}
+function atualizarModalidade(){
+ const tem=!!window.AUDESC_MODALIDADES_EVENTO?.temTransmissao(modalidadeSelect?.value);
+ const rotulo=abrangenciaBox?.querySelector('label[for="abrangencia_divulgacao"]');
+ [abrangenciaBox,abrangenciaSelect,rotulo].filter(Boolean).forEach(el=>el.classList.toggle('hidden',!tem));
+ if(abrangenciaSelect){
+  abrangenciaSelect.disabled=!tem;
+  abrangenciaSelect.required=tem;
+  if(!tem) abrangenciaSelect.value='';
+ }
+ const internacional=tem&&abrangenciaSelect?.value==='internacional';
+ paisesDivulgacaoBox?.classList.toggle('hidden',!internacional);
+ document.querySelectorAll('input[name="paises_divulgacao"]').forEach(i=>i.disabled=!internacional);
+}
 modalidadeSelect?.addEventListener('change',atualizarModalidade);abrangenciaSelect?.addEventListener('change',atualizarModalidade);
 alternarPaisesDivulgacao?.addEventListener('click',()=>{const abrir=paisesDivulgacaoPainel.hasAttribute('hidden');paisesDivulgacaoPainel.toggleAttribute('hidden',!abrir);alternarPaisesDivulgacao.setAttribute('aria-expanded',String(abrir));});
 document.getElementById('selecionarTodosPaises')?.addEventListener('click',()=>{document.querySelectorAll('input[name="paises_divulgacao"]').forEach(i=>i.checked=true);atualizarRotuloPaises();});
@@ -727,6 +739,7 @@ document.getElementById('eventoForm').onsubmit=async(e)=>{
 function aplicarRegrasServicoNoPayload(data){
  const campos = typeof CAMPOS_FORMULARIO !== 'undefined' ? CAMPOS_FORMULARIO : ['tipo_evento','divulgar_acesso_ouvintes','duracao_horas','max_ouvintes'];
  for(const id of campos){
+  if(id==='abrangencia_divulgacao'||id==='paises_divulgacao') continue;
   const regra = typeof regraCampoServicoAtual === 'function' ? regraCampoServicoAtual(id) : null;
   if(!regra) continue;
   if(regra.comportamento === 'fixo') data[id] = regra.valor ?? '';
@@ -829,12 +842,11 @@ function validarLimitesAntesDeEnviar(){
  }
 }
 function setCampoVisivel(id, visivel, obrigatorio){
+ // A abrangência e os países acompanham a modalidade exigida pela validação do cadastro.
+ if(id==='abrangencia_divulgacao'||id==='paises_divulgacao') return;
  const regraServico = regraCampoServicoAtual(id);
  const comportamento = regraServico?.comportamento || 'usuario';
  if(comportamento === 'fixo' || comportamento === 'oculto_sem_valor') visivel = false;
- // Campos dependentes da modalidade nunca devem ser exibidos fora do contexto aplicável.
- if(id === 'abrangencia_divulgacao') visivel = visivel && !!window.AUDESC_MODALIDADES_EVENTO?.temTransmissao(modalidadeSelect?.value);
- if(id === 'paises_divulgacao') visivel = visivel && !!window.AUDESC_MODALIDADES_EVENTO?.temTransmissao(modalidadeSelect?.value) && abrangenciaSelect?.value === 'internacional';
  const el = document.getElementById(id);
  const label = document.querySelector('label[for="'+id+'"]');
  const boxMap = {imagem_evento:'imagemEventoBox',categoria_evento:'categoriaEventoBox',classificacao_etaria:'classificacaoEtariaBox',modalidade_evento:'modalidadeEventoBox',abrangencia_divulgacao:'abrangenciaDivulgacaoBox',paises_divulgacao:'paisesDivulgacaoBox',tipo_evento:'visibilidadeBox',divulgar_acesso_ouvintes:'acessoOuvintesBox',duracao_horas:'duracaoBox',max_ouvintes:'ouvintesBox',local_evento:'localEventoBox',latitude:'latitudeBox',longitude:'longitudeBox'};
