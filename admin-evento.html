@@ -92,6 +92,7 @@ pre{white-space:pre-wrap}
 </section>
 </main>
 
+<script src="/data/mensagens-erros.js?v=1"></script>
 <script src="data/paises-unidades.js"></script>
 <script src="data/paises-disponiveis.js"></script>
 <script src="data/servicos.js"></script>
@@ -101,7 +102,7 @@ pre{white-space:pre-wrap}
 <script src="data/formulario-schema.js"></script>
 <script src="data/regras-servicos.js"></script>
 <script src="data/config-registry.js"></script>
-<script src="data/cobranca-admin.js"></script>
+<script src="data/cobranca-admin.js?erros=1"></script>
 <script>
 const API_URL='https://audesc-events-api-testes.onrender.com';
 let ADMIN_TOKEN='';
@@ -115,7 +116,7 @@ async function api(path, options={}){
   const headers=Object.assign({'Content-Type':'application/json','x-admin-token':ADMIN_TOKEN}, options.headers||{});
   const res=await fetch(API_URL+path,Object.assign({},options,{headers}));
   const json=await res.json().catch(()=>({}));
-  if(!res.ok) throw new Error(json.error||'Erro na API');
+  if(!res.ok) throw AudescErros.resposta(new Error(json.error||'Erro na API'), json, res.status);
   return json;
 }
 
@@ -228,7 +229,7 @@ async function buscarSugestoesLocalAdmin(card,q){
   const params=new URLSearchParams({q,pais:ctx.pais||'',uf:ctx.uf||'',ufTexto:ctx.ufTexto||'',paisCodigo:ctx.paisCodigo||'',unidadeCodigo:ctx.unidadeCodigo||''});
   const r=await fetch(API_URL+'/geocode/sugestoes?'+params.toString());
   const j=await r.json().catch(()=>({}));
-  if(!r.ok) throw new Error(j.error||'Não foi possível buscar sugestões.');
+  if(!r.ok) throw AudescErros.resposta(new Error(j.error||'Não foi possível buscar sugestões.'), j, r.status);
   return Array.isArray(j.resultados)?j.resultados:[];
 }
 function instalarBuscaAssistidaAdmin(card){
@@ -247,12 +248,12 @@ function instalarBuscaAssistidaAdmin(card){
       if(abortador)abortador.abort();abortador=new AbortController();
       const ctx=contextoBuscaEnderecoAdmin(card);
       const params=new URLSearchParams({q,pais:ctx.pais||'',uf:ctx.uf||'',ufTexto:ctx.ufTexto||'',paisCodigo:ctx.paisCodigo||'',unidadeCodigo:ctx.unidadeCodigo||''});
-      const r=await fetch(API_URL+'/geocode/sugestoes?'+params.toString(),{signal:abortador.signal});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'Não foi possível buscar sugestões.');
+      const r=await fetch(API_URL+'/geocode/sugestoes?'+params.toString(),{signal:abortador.signal});const j=await r.json().catch(()=>({}));if(!r.ok)throw AudescErros.resposta(new Error(j.error||'Não foi possível buscar sugestões.'), j, r.status);
       const itens=Array.isArray(j.resultados)?j.resultados:[];box.innerHTML='';indice=-1;
       if(!itens.length){fechar();if(st){st.textContent='Nenhuma sugestão encontrada. Use o botão Buscar coordenadas pelo endereço.';st.className='status localizacaoAdminStatus';}return;}
-      itens.slice(0,5).forEach((item,i)=>{const b=document.createElement('button');b.type='button';b.id='sugestao-admin-'+card.dataset.id+'-'+i;b.setAttribute('role','option');b.setAttribute('aria-selected','false');b.textContent=item.nome+(item.endereco&&item.endereco!==item.nome?' — '+item.endereco:'');b.addEventListener('click',async()=>{try{const ctx=contextoBuscaEnderecoAdmin(card);card.querySelector('[data-field="latitude"]').value='';card.querySelector('[data-field="longitude"]').value='';item=await completarDetalhesLocal(item);input.value=textoCompletoLocal(item);card.querySelector('[data-field="latitude"]').value=Number(item.lat).toFixed(6);card.querySelector('[data-field="longitude"]').value=Number(item.lon).toFixed(6);guardarLocalAdmin(item,card);if(await confirmarAtualizacaoRegiaoAdmin(item,ctx))aplicarRegiaoAdmin(item,card);fechar();if(st){st.textContent='Local selecionado com nome, endereço e coordenadas. Confira o país e a unidade administrativa.';st.className='status localizacaoAdminStatus success';}}catch(e){if(st){st.textContent=e.message;st.className='status localizacaoAdminStatus error';}}});box.appendChild(b)});
+      itens.slice(0,5).forEach((item,i)=>{const b=document.createElement('button');b.type='button';b.id='sugestao-admin-'+card.dataset.id+'-'+i;b.setAttribute('role','option');b.setAttribute('aria-selected','false');b.textContent=item.nome+(item.endereco&&item.endereco!==item.nome?' — '+item.endereco:'');b.addEventListener('click',async()=>{try{const ctx=contextoBuscaEnderecoAdmin(card);card.querySelector('[data-field="latitude"]').value='';card.querySelector('[data-field="longitude"]').value='';item=await completarDetalhesLocal(item);input.value=textoCompletoLocal(item);card.querySelector('[data-field="latitude"]').value=Number(item.lat).toFixed(6);card.querySelector('[data-field="longitude"]').value=Number(item.lon).toFixed(6);guardarLocalAdmin(item,card);if(await confirmarAtualizacaoRegiaoAdmin(item,ctx))aplicarRegiaoAdmin(item,card);fechar();if(st){st.textContent='Local selecionado com nome, endereço e coordenadas. Confira o país e a unidade administrativa.';st.className='status localizacaoAdminStatus success';}}catch(e){if(st){st.textContent=AudescErros.mensagem(e);st.className='status localizacaoAdminStatus error';}}});box.appendChild(b)});
       box.hidden=false;input.setAttribute('aria-expanded','true');if(st){st.textContent=`${itens.slice(0,5).length} sugestões disponíveis. Use as setas e Enter para selecionar.`;st.className='status localizacaoAdminStatus';}
-    }catch(e){if(e.name!=='AbortError'){fechar();if(st){st.textContent='Erro: '+(e.message||'não foi possível buscar sugestões.');st.className='status localizacaoAdminStatus error';}}}},400);
+    }catch(e){if(e.name!=='AbortError'){fechar();if(st){st.textContent='Erro: '+(AudescErros.mensagem(e, 'não foi possível buscar sugestões.'));st.className='status localizacaoAdminStatus error';}}}},400);
   });
   input.addEventListener('keydown',e=>{const ops=[...box.querySelectorAll('[role="option"]')];if(e.key==='Escape'){fechar();return;}if(!ops.length)return;if(e.key==='ArrowDown'){e.preventDefault();ativar(indice+1)}else if(e.key==='ArrowUp'){e.preventDefault();ativar(indice-1)}else if(e.key==='Enter'&&indice>=0){e.preventDefault();ops[indice].click()}});
 }
@@ -269,14 +270,14 @@ async function buscarCoordenadasAdmin(card){
   try{
     const r=await fetch(API_URL+'/geocode?'+params.toString());
     const j=await r.json().catch(()=>({}));
-    if(!r.ok) throw new Error(j.error || 'Não foi possível buscar as coordenadas.');
+    if(!r.ok) throw AudescErros.resposta(new Error(j.error || 'Não foi possível buscar as coordenadas.'), j, r.status);
     const info=j.resultado || {};
     if(!Number.isFinite(Number(info.lat)) || !Number.isFinite(Number(info.lon))) throw new Error('A busca não retornou coordenadas válidas.');
     latInput.value=Number(info.lat).toFixed(6);
     lonInput.value=Number(info.lon).toFixed(6);
     if(st){st.textContent='Coordenadas encontradas. Confira se correspondem ao local correto antes de salvar.'; st.className='status localizacaoAdminStatus success';}
   }catch(e){
-    if(st){st.textContent='Erro: '+(e.message || 'não foi possível buscar as coordenadas.'); st.className='status localizacaoAdminStatus error';}
+    if(st){st.textContent='Erro: '+(AudescErros.mensagem(e, 'não foi possível buscar as coordenadas.')); st.className='status localizacaoAdminStatus error';}
   }
 }
 
@@ -377,7 +378,7 @@ async function carregarValorAgenda(card,id){
     st.textContent='Valor sugerido: '+formatarMoedaAdmin(data.valor_sugerido_agenda,moeda)+'. Edite o valor final, se necessário, antes de confirmar a agenda.';
     st.className='status agendaAdminStatus success';
   }catch(e){
-    st.textContent='Erro ao calcular valor sugerido: '+e.message;
+    st.textContent='Erro ao calcular valor sugerido: '+AudescErros.mensagem(e);
     st.className='status agendaAdminStatus error';
   }
 }
@@ -398,7 +399,7 @@ async function salvarAgendaAdmin(id,card){
     }
     await loadEvents();
   }catch(e){
-    if(st){st.textContent='Erro: '+e.message; st.className='status agendaAdminStatus error';}
+    if(st){st.textContent='Erro: '+AudescErros.mensagem(e); st.className='status agendaAdminStatus error';}
   }
 }
 
@@ -678,7 +679,7 @@ function escapeHtml(s){return val(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&l
 function attr(s){return escapeHtml(s).replace(/"/g,'&quot;')}
 let allEvents = [];
 
-async function loadEvents(){status('status','Carregando configurações do evento...','');const list=document.getElementById('eventsList');list.innerHTML='';try{const data=await api('/admin/eventos');const ev=(data.eventos||[]).find(e=>String(e.id)===String(EVENTO_ADMIN_ID));if(!ev)throw new Error('Evento não encontrado.');allEvents=[ev];sessionStorage.setItem(ADMIN_RETURN_KEY,String(ev.id));renderEventSections();status('status','Configurações do evento carregadas com sucesso.','success')}catch(e){status('status','Erro: '+e.message,'error')}}
+async function loadEvents(){status('status','Carregando configurações do evento...','');const list=document.getElementById('eventsList');list.innerHTML='';try{const data=await api('/admin/eventos');const ev=(data.eventos||[]).find(e=>String(e.id)===String(EVENTO_ADMIN_ID));if(!ev)throw new Error('Evento não encontrado.');allEvents=[ev];sessionStorage.setItem(ADMIN_RETURN_KEY,String(ev.id));renderEventSections();status('status','Configurações do evento carregadas com sucesso.','success')}catch(e){status('status','Erro: '+AudescErros.mensagem(e),'error')}}
 
 function renderEventSections(){
   const list=document.getElementById('eventsList');
@@ -749,7 +750,7 @@ function valorDataInput(v,timezone){if(!v)return '';const d=new Date(v);if(Numbe
 
 function arquivoParaDataUrlAdmin(file){return new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result||''));r.onerror=()=>reject(new Error('Não foi possível ler a imagem.'));r.readAsDataURL(file)})}
 async function salvarImagemAdmin(id,card){const file=card.querySelector('.imagem-admin-file')?.files?.[0]||null;const alt=String(card.querySelector('.imagem-admin-alt')?.value||'').trim();if(file){if(!['image/jpeg','image/png','image/webp'].includes(file.type))throw new Error('Use uma imagem JPEG, PNG ou WebP.');if(file.size>1572864)throw new Error('A imagem não pode ultrapassar 1,5 MB.');if(!alt)throw new Error('Informe o texto alternativo da imagem.');const data_url=await arquivoParaDataUrlAdmin(file);await api('/eventos/'+encodeURIComponent(id)+'/imagem',{method:'POST',body:JSON.stringify({data_url,alt})})}else if(card.querySelector('.imagem-admin-atual')&&alt){await api('/eventos/'+encodeURIComponent(id)+'/imagem',{method:'POST',body:JSON.stringify({alt})})}}
-async function removerImagemAdmin(id,card){if(!confirm('Confirma a remoção da imagem deste evento?'))return;const st=card.querySelector('.eventStatus');if(st)st.textContent='Removendo imagem...';try{await api('/eventos/'+encodeURIComponent(id)+'/imagem',{method:'DELETE'});if(st)st.textContent='Imagem removida com sucesso.';await loadEvents()}catch(e){if(st)st.textContent='Erro ao remover imagem: '+e.message}}
+async function removerImagemAdmin(id,card){if(!confirm('Confirma a remoção da imagem deste evento?'))return;const st=card.querySelector('.eventStatus');if(st)st.textContent='Removendo imagem...';try{await api('/eventos/'+encodeURIComponent(id)+'/imagem',{method:'DELETE'});if(st)st.textContent='Imagem removida com sucesso.';await loadEvents()}catch(e){if(st)st.textContent='Erro ao remover imagem: '+AudescErros.mensagem(e)}}
 
 async function saveEvent(id,card){
   const body={};
@@ -823,7 +824,7 @@ async function saveEvent(id,card){
     await loadEvents();
   }catch(e){
     const st=card.querySelector('.eventStatus');
-    if(st){st.textContent='Dados salvos, mas houve erro na imagem: '+e.message;st.className='status eventStatus error';}
+    if(st){st.textContent='Dados salvos, mas houve erro na imagem: '+AudescErros.mensagem(e);st.className='status eventStatus error';}
   }
 }
 async function quickUpdate(id,body,card,reload=true){
@@ -833,7 +834,7 @@ async function quickUpdate(id,body,card,reload=true){
     await api('/admin/eventos/'+id,{method:'PATCH',body:JSON.stringify(body)});
     st.textContent='Alteração salva.'; st.className='status eventStatus success';
     if(reload) await loadEvents();
-  }catch(e){st.textContent='Erro: '+e.message; st.className='status eventStatus error'}
+  }catch(e){st.textContent='Erro: '+AudescErros.mensagem(e); st.className='status eventStatus error'}
 }
 async function liberate(id,card){
   const st=card.querySelector('.eventStatus');
@@ -843,7 +844,7 @@ async function liberate(id,card){
     st.textContent='Evento liberado. '+(data.senha_transmissor?('Senha: '+data.senha_transmissor+' | Sala: '+data.sala_codigo):'');
     st.className='status eventStatus success';
     await loadEvents();
-  }catch(e){st.textContent='Erro: '+e.message; st.className='status eventStatus error'}
+  }catch(e){st.textContent='Erro: '+AudescErros.mensagem(e); st.className='status eventStatus error'}
 }
 
 async function regerarOrdem(id,card){
@@ -855,7 +856,7 @@ async function regerarOrdem(id,card){
     st.textContent = msg + (data.senha_transmissor ? (' Senha: '+data.senha_transmissor+' | Sala: '+data.sala_codigo) : '');
     st.className='status eventStatus success';
     await loadEvents();
-  }catch(e){st.textContent='Erro: '+e.message; st.className='status eventStatus error'}
+  }catch(e){st.textContent='Erro: '+AudescErros.mensagem(e); st.className='status eventStatus error'}
 }
 
 async function sincronizarPlanilha(id,card){
@@ -867,7 +868,7 @@ async function sincronizarPlanilha(id,card){
     st.className='status eventStatus success';
     await loadEvents();
   }catch(e){
-    st.textContent='Erro na sincronização com Google Sheets: '+e.message;
+    st.textContent='Erro na sincronização com Google Sheets: '+AudescErros.mensagem(e);
     st.className='status eventStatus error';
   }
 }
@@ -882,8 +883,8 @@ function resumoDiagnosticoPlanilha(data){
   }
   if(data.autenticacao) linhas.push('Autenticação: '+(data.autenticacao.ok ? 'ok' : (data.autenticacao.erro || 'falhou'))+'.');
   if(data.planilha) linhas.push('Planilha: '+(data.planilha.ok ? ('ok'+(data.planilha.titulo ? ' ('+data.planilha.titulo+')' : '')) : (data.planilha.erro || 'falhou'))+'.');
-  if(data.leitura) linhas.push('Leitura da aba: '+(data.leitura.ok ? 'ok' : (data.leitura.erro || 'falhou'))+'.');
-  if(data.erro) linhas.push('Erro: '+data.erro);
+  if(data.leitura) linhas.push('Leitura da aba: '+(data.leitura.ok ? 'ok' : AudescErros.mensagem(data.leitura.erro, 'falhou'))+'.');
+  if(data.erro) linhas.push('Erro: '+AudescErros.mensagem(data.erro));
   return linhas.join(' ');
 }
 
@@ -901,7 +902,7 @@ async function reenviarEmailInstrucoes(id, card){
     }
     await loadEvents();
   }catch(e){
-    st.textContent='Erro ao reenviar e-mail: '+e.message;
+    st.textContent='Erro ao reenviar e-mail: '+AudescErros.mensagem(e);
     st.className='status eventStatus error';
   }
 }
@@ -914,7 +915,7 @@ async function diagnosticarPlanilha(card){
     st.textContent=resumoDiagnosticoPlanilha(data);
     st.className='status eventStatus success';
   }catch(e){
-    st.textContent='Diagnóstico Google Sheets: '+e.message;
+    st.textContent='Diagnóstico Google Sheets: '+AudescErros.mensagem(e);
     st.className='status eventStatus error';
   }
 }
@@ -933,7 +934,7 @@ async function deleteEvent(id,card){
   try{
     await api('/admin/eventos/'+id,{method:'DELETE'});
   }catch(e){
-    st.textContent='Erro ao excluir: '+e.message;
+    st.textContent='Erro ao excluir: '+AudescErros.mensagem(e);
     st.className='status eventStatus error';
     if(btn) btn.disabled=false;
     return;
@@ -950,7 +951,7 @@ async function deleteEvent(id,card){
   location.assign('admin.html');
 }
 
-function loadAdminSession(){try{const s=JSON.parse(sessionStorage.getItem(ADMIN_SESSION_KEY)||'null');if(s?.token)ADMIN_TOKEN=s.token}catch{}}function saveAdminSession(){sessionStorage.setItem(ADMIN_SESSION_KEY,JSON.stringify({token:ADMIN_TOKEN}))}async function entrarDetalhe(){ADMIN_TOKEN=ADMIN_TOKEN||document.getElementById('adminToken').value.trim();if(!ADMIN_TOKEN){status('loginStatus','Informe a senha.','error');return}status('loginStatus','Validando acesso administrativo...','');try{await carregarConfigFormularioAdmin();saveAdminSession();document.getElementById('loginPanel').style.display='none';document.getElementById('eventsPanel').style.display='block';await loadEvents()}catch(e){status('loginStatus','Não foi possível entrar: '+e.message,'error')}}document.getElementById('loginBtn').onclick=entrarDetalhe;document.getElementById('refreshBtn').onclick=loadEvents;document.querySelector('.toolbar').style.display='none';loadAdminSession();if(ADMIN_TOKEN)entrarDetalhe();
+function loadAdminSession(){try{const s=JSON.parse(sessionStorage.getItem(ADMIN_SESSION_KEY)||'null');if(s?.token)ADMIN_TOKEN=s.token}catch{}}function saveAdminSession(){sessionStorage.setItem(ADMIN_SESSION_KEY,JSON.stringify({token:ADMIN_TOKEN}))}async function entrarDetalhe(){ADMIN_TOKEN=ADMIN_TOKEN||document.getElementById('adminToken').value.trim();if(!ADMIN_TOKEN){status('loginStatus','Informe a senha.','error');return}status('loginStatus','Validando acesso administrativo...','');try{await carregarConfigFormularioAdmin();saveAdminSession();document.getElementById('loginPanel').style.display='none';document.getElementById('eventsPanel').style.display='block';await loadEvents()}catch(e){status('loginStatus','Não foi possível entrar: '+AudescErros.mensagem(e),'error')}}document.getElementById('loginBtn').onclick=entrarDetalhe;document.getElementById('refreshBtn').onclick=loadEvents;document.querySelector('.toolbar').style.display='none';loadAdminSession();if(ADMIN_TOKEN)entrarDetalhe();
 document.getElementById('filterSelect').addEventListener('change', renderEventSections);
 </script>
 </body>

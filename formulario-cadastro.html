@@ -23,7 +23,7 @@ button{margin:12px 8px 0 0;padding:10px 14px;border:0;border-radius:8px;cursor:p
 <label for="adminToken">Senha administrativa</label>
 <input id="adminToken" type="password" autocomplete="current-password">
 <button id="loginBtn" type="button">Entrar</button>
-<div id="loginStatus" class="status">Informe a senha administrativa.</div>
+<div id="loginStatus" class="status" role="status" aria-live="polite" aria-atomic="true">Informe a senha administrativa.</div>
 </section>
 
 
@@ -97,6 +97,7 @@ button{margin:12px 8px 0 0;padding:10px 14px;border:0;border-radius:8px;cursor:p
 <button type="button" id="salvarBtn">Salvar configuração deste local</button>
 </section>
 </main>
+<script src="/data/mensagens-erros.js?v=1"></script>
 <script src="data/paises-unidades.js"></script>
 <script src="data/paises-disponiveis.js"></script>
 <script src="data/servicos.js"></script>
@@ -106,6 +107,6 @@ button{margin:12px 8px 0 0;padding:10px 14px;border:0;border-radius:8px;cursor:p
 <script src="data/formulario-schema.js"></script>
 <script src="data/regras-servicos.js"></script>
 <script src="data/config-registry.js"></script>
-<script src="data/formulario-config-admin.js"></script>
+<script src="data/formulario-config-admin.js?erros=1"></script>
 </body>
 </html>

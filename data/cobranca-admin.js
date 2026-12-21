@@ -41,10 +41,10 @@
    if(body.enviar_aviso){if(!body.mensagem_aviso){st.textContent='Preencha a mensagem antes de enviar o aviso.';st.className='cobranca-status status error';mensagem.focus();return;}avisoId=avisoId||root.crypto.randomUUID();body.aviso_id=avisoId;}
    box.querySelectorAll('input,select,textarea,button').forEach(el=>{el.disabled=true;});st.textContent='Salvando cobrança...';st.className='cobranca-status status';
    try{const data=await api('/admin/eventos/'+encodeURIComponent(ev.id)+'/cobranca',{method:'PATCH',body:JSON.stringify(body)});preencher(data);if(data.aviso_email?.solicitado){if(data.aviso_email.ok){enviar.checked=false;avisoId=null;st.textContent='Cobrança salva e aviso enviado por e-mail ao responsável.';st.className='cobranca-status status success';}else{st.textContent='Cobrança salva, mas não foi possível confirmar o envio do aviso. Você pode tentar enviar novamente.';st.className='cobranca-status status error';}}else{st.textContent='Cobrança salva. Nenhum aviso por e-mail foi enviado.';st.className='cobranca-status status success';}}
-   catch(e){st.textContent='Erro ao salvar cobrança: '+e.message;st.className='cobranca-status status error';}
+   catch(e){st.textContent='Erro ao salvar cobrança: '+AudescErros.mensagem(e);st.className='cobranca-status status error';}
    finally{box.querySelectorAll('input,select,textarea,button').forEach(el=>{el.disabled=false;});campos();}
   });
-  const ready=api('/admin/eventos/'+encodeURIComponent(ev.id)+'/cobranca').then(data=>{preencher(data);modo.disabled=false;save.disabled=false;mensagem.disabled=false;enviar.disabled=false;enviar.checked=false;st.textContent='Cobrança carregada. O aviso por e-mail está desmarcado.';}).catch(e=>{st.textContent='Não foi possível carregar a cobrança: '+e.message+'. Atualize a página para tentar novamente.';st.className='cobranca-status status error';});
+  const ready=api('/admin/eventos/'+encodeURIComponent(ev.id)+'/cobranca').then(data=>{preencher(data);modo.disabled=false;save.disabled=false;mensagem.disabled=false;enviar.disabled=false;enviar.checked=false;st.textContent='Cobrança carregada. O aviso por e-mail está desmarcado.';}).catch(e=>{st.textContent='Não foi possível carregar a cobrança: '+AudescErros.mensagem(e)+'. Atualize a página para tentar novamente.';st.className='cobranca-status status error';});
   return {box,ready};
  }
  root.AudescCobrancaAdmin={montar};

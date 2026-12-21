@@ -57,6 +57,7 @@
     <div id="resultados" aria-live="polite"></div>
   </section>
 </main>
+<script src="/data/mensagens-erros.js?v=1"></script>
 <script>
 (()=>{
 'use strict';
@@ -87,7 +88,7 @@ function aplicar(cfg){
  const itens=cfg.itens_avaliacao||{};el.itens.querySelectorAll('.item-avaliacao').forEach(b=>{const d=DEFINICOES.find(x=>x[0]===b.dataset.item),r=itens[b.dataset.item]||{exibir:d[2],obrigatorio:d[3]};const c=b.querySelector('.item-exibir'),s=b.querySelector('.item-obrigatorio');c.checked=r.exibir!==false;s.value=r.obrigatorio===true?'obrigatorio':'opcional';s.disabled=!c.checked});
 }
 async function carregarConfig(anunciar=true){if(!validar())return null;const j=await ler(await fetch(`${API}/admin/avaliacoes/configuracao`,{headers:headers(),cache:'no-store'}));aplicar(j.config||{});if(anunciar)informar('Configurações carregadas.');return j.config}
-async function salvar(){if(!validar())return;el.salvar.disabled=true;informar('Salvando configurações...');try{const p={ativa:el.ativa.checked,prazo_minutos:Number(el.prazo.value),participacao_minima_minutos:Number(el.minimo.value),permitir_edicao:false,itens_avaliacao:coletarItens(),avaliacao_instantanea_ativa:el.instantanea.checked,comentario_instantaneo_ativo:el.comentarioInstantaneo.checked};const j=await ler(await fetch(`${API}/admin/avaliacoes/configuracao`,{method:'PUT',headers:headers(),body:JSON.stringify(p)}));aplicar(j.config||p);await carregarConfig(false);informar('Configurações salvas e confirmadas no servidor.')}catch(e){informar('Não foi possível salvar: '+e.message)}finally{el.salvar.disabled=false}}
+async function salvar(){if(!validar())return;el.salvar.disabled=true;informar('Salvando configurações...');try{const p={ativa:el.ativa.checked,prazo_minutos:Number(el.prazo.value),participacao_minima_minutos:Number(el.minimo.value),permitir_edicao:false,itens_avaliacao:coletarItens(),avaliacao_instantanea_ativa:el.instantanea.checked,comentario_instantaneo_ativo:el.comentarioInstantaneo.checked};const j=await ler(await fetch(`${API}/admin/avaliacoes/configuracao`,{method:'PUT',headers:headers(),body:JSON.stringify(p)}));aplicar(j.config||p);await carregarConfig(false);informar('Configurações salvas e confirmadas no servidor.')}catch(e){informar('Não foi possível salvar: '+AudescErros.mensagem(e))}finally{el.salvar.disabled=false}}
 function esc(v){return String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'","&#39;")}
 let ciclosAvaliacoes=[];
 function normalizarBusca(v){return String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim()}
@@ -112,9 +113,9 @@ As respostas deste ciclo serão removidas do histórico administrativo.`)) retur
   ciclosAvaliacoes=ciclosAvaliacoes.filter(c=>c.id!==id);
   renderResultados();
   informar('Ciclo de avaliação excluído.');
- }catch(e){informar('Não foi possível excluir: '+e.message)}
+ }catch(e){informar('Não foi possível excluir: '+AudescErros.mensagem(e))}
 }
-async function resultados(){if(!validar())return;el.carregar.disabled=true;el.resultados.textContent='Carregando avaliações...';try{sessionStorage.setItem('audesc_admin_token_avaliacoes',token());const j=await ler(await fetch(`${API}/admin/avaliacoes`,{headers:headers(),cache:'no-store'}));ciclosAvaliacoes=Array.isArray(j.ciclos)?j.ciclos:[];el.filtrosResultados.hidden=false;renderResultados();informar('Avaliações carregadas.')}catch(e){el.resultados.textContent='Não foi possível carregar: '+e.message;informar('Não foi possível carregar as avaliações: '+e.message)}finally{el.carregar.disabled=false}}
+async function resultados(){if(!validar())return;el.carregar.disabled=true;el.resultados.textContent='Carregando avaliações...';try{sessionStorage.setItem('audesc_admin_token_avaliacoes',token());const j=await ler(await fetch(`${API}/admin/avaliacoes`,{headers:headers(),cache:'no-store'}));ciclosAvaliacoes=Array.isArray(j.ciclos)?j.ciclos:[];el.filtrosResultados.hidden=false;renderResultados();informar('Avaliações carregadas.')}catch(e){el.resultados.textContent='Não foi possível carregar: '+AudescErros.mensagem(e);informar('Não foi possível carregar as avaliações: '+AudescErros.mensagem(e))}finally{el.carregar.disabled=false}}
 el.filtroTipo.addEventListener('change',renderResultados);el.buscaResultados.addEventListener('input',()=>{if(el.buscaResultados.value.length===0||el.buscaResultados.value.length>=3)renderResultados()});
 el.carregarConfig.addEventListener('click',()=>carregarConfig(true));el.salvar.addEventListener('click',salvar);el.carregar.addEventListener('click',resultados);
 })();

@@ -8,7 +8,7 @@ async function api(path, options={}){
   const headers=Object.assign({'Content-Type':'application/json','x-admin-token':ADMIN_TOKEN}, options.headers||{});
   const res=await fetch(API_URL+path,Object.assign({},options,{headers}));
   const json=await res.json().catch(()=>({}));
-  if(!res.ok) throw new Error(json.error||'Erro na API');
+  if(!res.ok) throw AudescErros.resposta(new Error(json.error||'Erro na API'), json, res.status);
   return json;
 }
 
@@ -80,14 +80,14 @@ async function buscarCoordenadasAdmin(card){
   try{
     const r=await fetch(API_URL+'/geocode?'+params.toString());
     const j=await r.json().catch(()=>({}));
-    if(!r.ok) throw new Error(j.error || 'Não foi possível buscar as coordenadas.');
+    if(!r.ok) throw AudescErros.resposta(new Error(j.error || 'Não foi possível buscar as coordenadas.'), j, r.status);
     const info=j.resultado || {};
     if(!Number.isFinite(Number(info.lat)) || !Number.isFinite(Number(info.lon))) throw new Error('A busca não retornou coordenadas válidas.');
     latInput.value=Number(info.lat).toFixed(6);
     lonInput.value=Number(info.lon).toFixed(6);
     if(st){st.textContent='Coordenadas encontradas. Confira se correspondem ao local correto antes de salvar.'; st.className='status localizacaoAdminStatus success';}
   }catch(e){
-    if(st){st.textContent='Erro: '+(e.message || 'não foi possível buscar as coordenadas.'); st.className='status localizacaoAdminStatus error';}
+    if(st){st.textContent='Erro: '+(AudescErros.mensagem(e, 'não foi possível buscar as coordenadas.')); st.className='status localizacaoAdminStatus error';}
   }
 }
 
@@ -126,7 +126,7 @@ async function carregarValorAgenda(card,id){
     st.textContent='Valor sugerido: '+formatarMoedaAdmin(data.valor_sugerido_agenda,moeda)+'. Edite o valor final, se necessário, antes de confirmar a agenda.';
     st.className='status agendaAdminStatus success';
   }catch(e){
-    st.textContent='Erro ao calcular valor sugerido: '+e.message;
+    st.textContent='Erro ao calcular valor sugerido: '+AudescErros.mensagem(e);
     st.className='status agendaAdminStatus error';
   }
 }
@@ -147,7 +147,7 @@ async function salvarAgendaAdmin(id,card){
     }
     await loadEvents();
   }catch(e){
-    if(st){st.textContent='Erro: '+e.message; st.className='status agendaAdminStatus error';}
+    if(st){st.textContent='Erro: '+AudescErros.mensagem(e); st.className='status agendaAdminStatus error';}
   }
 }
 
@@ -396,7 +396,7 @@ async function loadEvents(){
     renderEventSections();
     status('status','Eventos carregados com sucesso.','success');
   }catch(e){
-    status('status','Erro: '+e.message,'error');
+    status('status','Erro: '+AudescErros.mensagem(e),'error');
   }
 }
 
@@ -523,7 +523,7 @@ async function quickUpdate(id,body,card,reload=true){
     await api('/admin/eventos/'+id,{method:'PATCH',body:JSON.stringify(body)});
     st.textContent='Alteração salva.'; st.className='status eventStatus success';
     if(reload) await loadEvents();
-  }catch(e){st.textContent='Erro: '+e.message; st.className='status eventStatus error'}
+  }catch(e){st.textContent='Erro: '+AudescErros.mensagem(e); st.className='status eventStatus error'}
 }
 async function liberate(id,card){
   const st=card.querySelector('.eventStatus');
@@ -533,7 +533,7 @@ async function liberate(id,card){
     st.textContent='Evento liberado. '+(data.senha_transmissor?('Senha: '+data.senha_transmissor+' | Sala: '+data.sala_codigo):'');
     st.className='status eventStatus success';
     await loadEvents();
-  }catch(e){st.textContent='Erro: '+e.message; st.className='status eventStatus error'}
+  }catch(e){st.textContent='Erro: '+AudescErros.mensagem(e); st.className='status eventStatus error'}
 }
 
 async function deleteEvent(id,card){
@@ -550,7 +550,7 @@ async function deleteEvent(id,card){
     st.className='status eventStatus success';
     await loadEvents();
   }catch(e){
-    st.textContent='Erro ao excluir: '+e.message;
+    st.textContent='Erro ao excluir: '+AudescErros.mensagem(e);
     st.className='status eventStatus error';
   }
 }

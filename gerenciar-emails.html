@@ -98,6 +98,7 @@ button.secondary{background:#555}.danger{background:#9b0000}.ok{background:#126b
 </section>
 </main>
 
+<script src="/data/mensagens-erros.js?v=1"></script>
 <script>
 const API_URL='https://audesc-events-api-testes.onrender.com';
 const SESSION_KEY='audesc_admin_session_v1';
@@ -110,7 +111,7 @@ async function api(path, options={}){
  const headers=Object.assign({'Content-Type':'application/json','x-admin-token':ADMIN_TOKEN}, options.headers||{});
  const res=await fetch(API_URL+path,Object.assign({},options,{headers}));
  const json=await res.json().catch(()=>({}));
- if(!res.ok) throw new Error(json.error||'Erro na API');
+ if(!res.ok) throw AudescErros.resposta(new Error(json.error||'Erro na API'), json, res.status);
  return json;
 }
 
@@ -205,14 +206,14 @@ async function alterarStatus(novoStatus){
  const lista=selecionados();
  if(!lista.length){status('status','Selecione ao menos um e-mail.','error');return}
  try{await api('/admin/emails/status',{method:'PATCH',body:JSON.stringify({emails:lista,status:novoStatus})});await carregar();const rotulo=novoStatus==='confiavel'?'confiável':novoStatus==='bloqueado'?'bloqueado':'comum';status('status',`${lista.length} e-mail${lista.length===1?'':'s'} classificado${lista.length===1?'':'s'} como ${rotulo} com sucesso.`,'success')}
- catch(e){status('status','Erro: '+e.message,'error')}
+ catch(e){status('status','Erro: '+AudescErros.mensagem(e),'error')}
 }
 async function excluirSelecionados(){
  const lista=selecionados();
  if(!lista.length){status('status','Selecione ao menos um e-mail.','error');return}
  if(!confirm('Excluir os e-mails selecionados das notificações e da lista de controle? Eventos já cadastrados serão preservados.')) return;
  try{await api('/admin/emails',{method:'DELETE',body:JSON.stringify({emails:lista})});await carregar();status('status',`${lista.length} e-mail${lista.length===1?'':'s'} excluído${lista.length===1?'':'s'} da base de controle e notificações com sucesso.`,'success')}
- catch(e){status('status','Erro: '+e.message,'error')}
+ catch(e){status('status','Erro: '+AudescErros.mensagem(e),'error')}
 }
 function arquivoParaBase64(file){
  return new Promise((resolve,reject)=>{
@@ -240,7 +241,7 @@ async function enviarMensagem(){
   const anexos=await coletarAnexos();
   await api('/admin/emails/enviar-mensagem',{method:'POST',body:JSON.stringify({emails:lista,assunto,mensagem,anexos})});
   status('status',`Mensagem enviada com sucesso para ${lista.length} e-mail${lista.length===1?'':'s'}.`,'success');
- }catch(e){status('status','Erro ao enviar: '+e.message,'error')}
+ }catch(e){status('status','Erro ao enviar: '+AudescErros.mensagem(e),'error')}
 }
 document.getElementById('busca').addEventListener('input',render);
 document.getElementById('filtro').addEventListener('change',()=>{render();status('status','Filtro de situação ou origem aplicado.','success')});
@@ -259,7 +260,7 @@ async function entrar(){
  }catch(e){
   ADMIN_TOKEN='';
   sessionStorage.removeItem(SESSION_KEY);
-  status('loginStatus','Erro: '+e.message,'error');
+  status('loginStatus','Erro: '+AudescErros.mensagem(e),'error');
  }
 }
 document.getElementById('loginBtn').onclick=entrar;

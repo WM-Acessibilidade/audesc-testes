@@ -21,12 +21,13 @@
 <p><a class="button-link" href="notificacoes.html">Receber notificações de novos eventos acessíveis</a></p>
 </div>
 </div>
-<section class="panel"><h2>Buscar eventos</h2><div class="grid"><div><label for="busca">Campo de busca</label><input id="busca" type="search" placeholder="Digite nome, descrição ou local"></div><div><label for="paisFiltro">País</label><select id="paisFiltro"><option value="" selected>Todos os países</option><option value="Brasil">Brasil</option><option value="Angola">Angola</option><option value="Cabo Verde">Cabo Verde</option><option value="Guiné-Bissau">Guiné-Bissau</option><option value="Guiné Equatorial">Guiné Equatorial</option><option value="Moçambique">Moçambique</option><option value="Portugal">Portugal</option><option value="São Tomé e Príncipe">São Tomé e Príncipe</option><option value="Timor-Leste">Timor-Leste</option><option value="Outros">Outros</option></select></div><div><label for="ufFiltro" id="ufFiltroLabel">Unidade federativa</label><select id="ufFiltro"><option value="">Selecione</option></select></div></div><p><button type="button" id="usarLocalizacaoFiltro">Usar minha localização para encontrar eventos próximos</button></p><div id="geoStatus" class="status">Localização não utilizada.</div><div id="categoriasFiltroBox" class="filtro-expansivel"><button type="button" id="alternarCategorias" aria-expanded="false" aria-controls="categoriasFiltroPainel">Categorias, nenhuma selecionada</button><div id="categoriasFiltroPainel" class="filtro-expansivel-conteudo" hidden><fieldset><legend>Filtrar por categoria</legend><p class="small">Marque uma ou mais categorias. Nenhuma marcada exibe todas.</p><div id="categoriasFiltro" class="categorias-opcoes"></div><button type="button" id="limparCategorias">Limpar filtros de categoria</button></fieldset></div></div><div id="summary" class="status">Carregando eventos.</div></section>
+<section class="panel"><h2>Buscar eventos</h2><div class="grid"><div><label for="busca">Campo de busca</label><input id="busca" type="search" placeholder="Digite nome, descrição ou local"></div><div><label for="paisFiltro">País</label><select id="paisFiltro"><option value="" selected>Todos os países</option><option value="Brasil">Brasil</option><option value="Angola">Angola</option><option value="Cabo Verde">Cabo Verde</option><option value="Guiné-Bissau">Guiné-Bissau</option><option value="Guiné Equatorial">Guiné Equatorial</option><option value="Moçambique">Moçambique</option><option value="Portugal">Portugal</option><option value="São Tomé e Príncipe">São Tomé e Príncipe</option><option value="Timor-Leste">Timor-Leste</option><option value="Outros">Outros</option></select></div><div><label for="ufFiltro" id="ufFiltroLabel">Unidade federativa</label><select id="ufFiltro"><option value="">Selecione</option></select></div></div><p><button type="button" id="usarLocalizacaoFiltro">Usar minha localização para encontrar eventos próximos</button></p><div id="geoStatus" class="status" role="status" aria-live="polite" aria-atomic="true">Localização não utilizada.</div><div id="categoriasFiltroBox" class="filtro-expansivel"><button type="button" id="alternarCategorias" aria-expanded="false" aria-controls="categoriasFiltroPainel">Categorias, nenhuma selecionada</button><div id="categoriasFiltroPainel" class="filtro-expansivel-conteudo" hidden><fieldset><legend>Filtrar por categoria</legend><p class="small">Marque uma ou mais categorias. Nenhuma marcada exibe todas.</p><div id="categoriasFiltro" class="categorias-opcoes"></div><button type="button" id="limparCategorias">Limpar filtros de categoria</button></fieldset></div></div><div id="summary" class="status" role="status" aria-live="polite" aria-atomic="true">Carregando eventos.</div></section>
 <section class="panel"><h2>Ao vivo agora</h2><ul id="listaLive" class="event-list"></ul></section>
 <section class="panel"><h2>Próximos eventos</h2><ul id="listaProximos" class="event-list"></ul></section>
 <section class="panel"><h2>Eventos anteriores</h2><ul id="listaAnteriores" class="event-list"></ul></section>
 <div class="panel" data-area-paginas="rodape"><h2 id="navegacaoRodapeTitulo">Outros acessos</h2><div id="paginasRodape"><p><a class="button-link" href="meus-eventos.html">Acessar Meus Eventos</a></p></div></div>
 </main>
+<script src="/data/mensagens-erros.js?v=1"></script>
 <script src="data/paises-unidades.js"></script>
 <script src="data/localizacao-ip.js"></script>
 <script src="data/categorias-eventos.js"></script>
@@ -188,15 +189,15 @@ function atualizarUrlFiltros(){const e=estadoAtual(),p=new URLSearchParams(locat
 async function load(){try{
  const [re,rc,rp]=await Promise.all([fetch(API_URL+'/public/eventos'),fetch(API_URL+'/formulario-config'),fetch(API_URL+'/paises-disponiveis')]);
  const j=await re.json(),cj=await rc.json().catch(()=>({})),pj=await rp.json().catch(()=>({}));
- if(!re.ok)throw new Error(j.error);
+ if(!re.ok)throw AudescErros.resposta(new Error(j.error), j, re.status);
  eventos=j.eventos||[];formularioConfig=cj.config||null;paisesDisponiveisCentrais=Array.isArray(pj.paises)?pj.paises.filter(p=>p.habilitado!==false):[];
  if(paisesDisponiveisCentrais.length)window.AUDESC_LOCAIS?.definirPaisesHabilitados(paisesDisponiveisCentrais.map(p=>String(p.codigo_iso||p.codigo||'').toUpperCase()).filter(Boolean));
  const paisAtual=document.getElementById('paisFiltro').value;
  aplicarPaisesCentraisNoFiltro(paisAtual);
  let estadoSalvo={};try{estadoSalvo=JSON.parse(localStorage.getItem('audesc_eventos_estado')||'{}')}catch(e){}
  renderCategoriasFiltro(estadoSalvo.categorias||[]);render()
-}catch(e){document.getElementById('summary').textContent='Erro: '+e.message}}
-/*const r=await fetch(API_URL+'/public/eventos'),j=await r.json();if(!r.ok)throw new Error(j.error);eventos=j.eventos||[];render()}catch(e){document.getElementById('summary').textContent='Erro: '+e.message}}
+}catch(e){document.getElementById('summary').textContent='Erro: '+AudescErros.mensagem(e)}}
+/*const r=await fetch(API_URL+'/public/eventos'),j=await r.json();if(!r.ok)throw AudescErros.resposta(new Error(j.error), j, r.status);eventos=j.eventos||[];render()}catch(e){document.getElementById('summary').textContent='Erro: '+AudescErros.mensagem(e)}}
 */
 document.getElementById('busca').addEventListener('input',()=>{salvarEstado();atualizarUrlFiltros();render()});
 const paisFiltro=document.getElementById('paisFiltro'),ufFiltro=document.getElementById('ufFiltro'),ufFiltroLabel=document.getElementById('ufFiltroLabel');
@@ -218,7 +219,7 @@ paisFiltro.addEventListener('change',()=>{localizacaoAlteradaPeloUsuario=true;at
 ufFiltro.addEventListener('change',()=>{localizacaoAlteradaPeloUsuario=true;salvarLocalizacaoPreferidaEventos('manual');renderCategoriasFiltro([]);salvarEstado();atualizarUrlFiltros();render()});
 document.getElementById('alternarCategorias')?.addEventListener('click',()=>{const botao=document.getElementById('alternarCategorias'),painel=document.getElementById('categoriasFiltroPainel');const abrir=botao.getAttribute('aria-expanded')!=='true';botao.setAttribute('aria-expanded',String(abrir));painel.hidden=!abrir;if(abrir){const primeiro=painel.querySelector('input');if(primeiro)setTimeout(()=>primeiro.focus(),0);}});
 document.getElementById('limparCategorias')?.addEventListener('click',()=>{document.querySelectorAll('input[name="categoria_filtro"]:checked').forEach(i=>i.checked=false);atualizarRotuloCategorias();salvarEstado();atualizarUrlFiltros();render();});
-document.getElementById('usarLocalizacaoFiltro')?.addEventListener('click',()=>{localizacaoAlteradaPeloUsuario=true;const st=document.getElementById('geoStatus');if(!navigator.geolocation){st.textContent='Este navegador não oferece localização por GPS.';return;}st.textContent='Solicitando permissão de localização...';navigator.geolocation.getCurrentPosition(async pos=>{usuarioCoords={lat:pos.coords.latitude,lon:pos.coords.longitude};try{const info=await reverseGeocodeEventos(usuarioCoords.lat,usuarioCoords.lon);ajustarFiltroPorLocalizacao(info);salvarLocalizacaoPreferidaEventos('geolocalizacao');salvarEstado();}catch(e){}st.textContent='Localização autorizada. Os eventos continuam ordenados por data e exibem a distância aproximada quando há coordenadas válidas.';render();},err=>{st.textContent='Não foi possível obter localização: '+(err.message||'permissão negada.');},{enableHighAccuracy:true,timeout:12000,maximumAge:60000});});
+document.getElementById('usarLocalizacaoFiltro')?.addEventListener('click',()=>{localizacaoAlteradaPeloUsuario=true;const st=document.getElementById('geoStatus');if(!navigator.geolocation){st.textContent='Este navegador não oferece localização por GPS.';return;}st.textContent='Solicitando permissão de localização...';navigator.geolocation.getCurrentPosition(async pos=>{usuarioCoords={lat:pos.coords.latitude,lon:pos.coords.longitude};try{const info=await reverseGeocodeEventos(usuarioCoords.lat,usuarioCoords.lon);ajustarFiltroPorLocalizacao(info);salvarLocalizacaoPreferidaEventos('geolocalizacao');salvarEstado();}catch(e){}st.textContent='Localização autorizada. Os eventos continuam ordenados por data e exibem a distância aproximada quando há coordenadas válidas.';render();},err=>{st.textContent='Não foi possível obter localização: '+(AudescErros.mensagem(err, 'permissão negada.'));},{enableHighAccuracy:true,timeout:12000,maximumAge:60000});});
 
 async function aplicarEstadoInicial(){
  const params=new URLSearchParams(location.search);
@@ -275,5 +276,5 @@ render=function(){
 
 aplicarEstadoInicial();
 </script>
-<script src="data/audesc-paginas.js?v=2"></script>
+<script src="data/audesc-paginas.js?v=2&erros=1"></script>
 </body></html>

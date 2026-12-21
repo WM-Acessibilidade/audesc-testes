@@ -116,6 +116,7 @@
     </section>
   </main>
 
+<script src="/data/mensagens-erros.js?v=1"></script>
 <script>
 fetch('https://audesc-events-api-testes.onrender.com/public/demonstracoes/configuracao',{cache:'no-store'}).then(r=>r.json()).then(j=>{if(j&&j.habilitada===true)document.getElementById('demoSection').hidden=false}).catch(()=>{});
 </script>

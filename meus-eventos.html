@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>TESTES — Audesc - Meus Eventos</title>
+<script src="/data/mensagens-erros.js?v=1"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
 body{font-family:Arial,sans-serif;max-width:1000px;margin:0 auto;padding:20px;line-height:1.5}
@@ -156,7 +157,7 @@ async function excluirEventoDefinitivamente(eventoId){
   carregarEventos();
 
  }catch(e){
-  alert('Erro ao excluir evento: '+(e.message||'erro desconhecido.'));
+  alert('Erro ao excluir evento: '+(AudescErros.mensagem(e, 'erro desconhecido.')));
  }
 }
 
@@ -195,7 +196,7 @@ async function enviarLink(){
   statusOtpMeus('Digite o código recebido ou use o link do mesmo e-mail.','');
   setTimeout(()=>document.getElementById('otpMeus').focus(),0);
  }catch(e){
-  setMsg('loginStatus','Erro ao enviar acesso: '+(e.message||'falha desconhecida.'),'error');
+  setMsg('loginStatus','Erro ao enviar acesso: '+(AudescErros.mensagem(e, 'falha desconhecida.')),'error');
  }finally{btn.disabled=false}
 }
 
@@ -215,7 +216,7 @@ document.getElementById('validarOtpMeus').onclick=async()=>{
   if(!data.session)throw new Error('O Supabase não retornou uma sessão válida.');
   statusOtpMeus('Código confirmado. Acessando seus eventos.','success');
   await carregarEventos();
- }catch(e){statusOtpMeus('Erro: '+(e.message||'código inválido ou expirado.'),'error')}
+ }catch(e){statusOtpMeus(AudescErros.mensagem(e, 'Código de validação inválido ou expirado. Solicite um novo código.'),'error')}
  finally{btn.disabled=false}
 };
 document.getElementById('reenviarOtpMeus').onclick=async()=>{
@@ -223,7 +224,7 @@ document.getElementById('reenviarOtpMeus').onclick=async()=>{
  if(!emailPendenteMeus){statusOtpMeus('Informe o e-mail novamente antes de reenviar.','error');return}
  btn.disabled=true;statusOtpMeus('Solicitando novo link e código...','');
  try{await solicitarAcessoMeus(emailPendenteMeus);statusOtpMeus('Novo e-mail enviado.','success')}
- catch(e){statusOtpMeus('Erro: '+(e.message||'não foi possível reenviar.'),'error')}
+ catch(e){statusOtpMeus('Erro: '+(AudescErros.mensagem(e, 'não foi possível reenviar.')),'error')}
  finally{btn.disabled=false}
 };
 
@@ -332,7 +333,7 @@ async function carregarEventos(){
   });
   const dataEventos=await r.json();
 
-  if(!r.ok) throw new Error(dataEventos.error||dataEventos.erro||'Erro ao carregar eventos.');
+  if(!r.ok) throw AudescErros.resposta(new Error(dataEventos.error||dataEventos.erro||'Erro ao carregar eventos.'), dataEventos, r.status);
 
   eventosCache=dataEventos.eventos||[];
   const ocultos=obterEventosOcultos();
@@ -345,7 +346,7 @@ async function carregarEventos(){
 
   renderEventos(dataEventos.eventos);
  }catch(e){
-  setMsg('status','Erro: '+(e.message||'não foi possível carregar eventos.'),'error');
+  setMsg('status','Erro: '+(AudescErros.mensagem(e, 'não foi possível carregar eventos.')),'error');
  }
 }
 

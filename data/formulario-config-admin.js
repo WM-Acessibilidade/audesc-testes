@@ -109,7 +109,7 @@
         Estado.paises=this.catalogoIncorporado();
         this.render();
         this.aplicarNosSelects();
-        Elementos.statusPaises.textContent=`Catálogo local exibido. Não foi possível consultar o catálogo salvo no servidor: ${erro.message}`;
+        Elementos.statusPaises.textContent=`Catálogo local exibido. Não foi possível consultar o catálogo salvo no servidor: ${AudescErros.mensagem(erro)}`;
         Elementos.statusPaises.className='status error';
         console.error('Falha ao carregar catálogo administrativo de países:', erro);
         return false;
@@ -515,7 +515,7 @@
       try{
         const r=await Api.requisitar('/admin/limite-eventos-pendentes');
         aplicarConfig(r.config);carregado=true;status('Configurações de limite carregadas.','success');
-      }catch(e){status('Não foi possível carregar os limites: '+e.message,'error');}
+      }catch(e){status('Não foi possível carregar os limites: '+AudescErros.mensagem(e),'error');}
       finally{ocupado=false;sincronizar();}
     }
     function adicionar(){
@@ -525,7 +525,7 @@
         const limite=numero(el('Individual'),el('IndividualIlimitado'));
         excecoes.set(email,limite);render();el('Email').value='';
         status('Exceção incluída ou atualizada na lista. Salve as configurações para aplicar a mudança.','',true);
-      }catch(e){status(e.message,'error',true);}
+      }catch(e){status(AudescErros.mensagem(e),'error',true);}
     }
     async function salvar(){
       try{
@@ -534,7 +534,7 @@
         ocupado=true;sincronizar();status('Salvando configurações de limite.');
         const r=await Api.requisitar('/admin/limite-eventos-pendentes',{method:'PUT',body:JSON.stringify({config})});
         aplicarConfig(r.config);status('Configurações de limite salvas.','success',true);
-      }catch(e){status('Erro: '+e.message,'error',true);}
+      }catch(e){status('Erro: '+AudescErros.mensagem(e),'error',true);}
       finally{ocupado=false;sincronizar();}
     }
     function iniciar(){
@@ -566,13 +566,13 @@
           await LimitesEventos.carregar();
           Elementos.loginStatus.textContent = 'Acesso administrativo confirmado.';
         } catch (erro) {
-          Util.setStatus('Erro: ' + erro.message, 'error');
+          Util.setStatus('Erro: ' + AudescErros.mensagem(erro), 'error');
           if (erro.status === 401 || erro.status === 403) {
             Elementos.loginPanel.classList.remove('hidden');
             Elementos.configPanel.classList.add('hidden');
             Elementos.paisesPanel.classList.add('hidden');
             document.getElementById('limiteEventosPanel').classList.add('hidden');
-            Elementos.loginStatus.textContent = erro.message;
+            Elementos.loginStatus.textContent = AudescErros.mensagem(erro);
             Elementos.loginStatus.className = 'status error';
           }
         }
@@ -583,7 +583,7 @@
   Elementos.selecionarLusofonos.addEventListener('click',()=>CatalogoPaises.marcarGrupo('lusofono',true));
   Elementos.selecionarPrioritarios.addEventListener('click',()=>CatalogoPaises.marcarGrupo('prioritario',true));
   Elementos.desmarcarInternacionais.addEventListener('click',()=>CatalogoPaises.marcarGrupo('prioritario',false));
-  Elementos.salvarPaises.addEventListener('click',()=>CatalogoPaises.salvar().catch(e=>{Elementos.statusPaises.textContent=e.message;Elementos.statusPaises.className='status error';}));
+  Elementos.salvarPaises.addEventListener('click',()=>CatalogoPaises.salvar().catch(e=>{Elementos.statusPaises.textContent=AudescErros.mensagem(e);Elementos.statusPaises.className='status error';}));
   document.addEventListener('change',e=>{if(e.target.matches('[data-pais-codigo]'))CatalogoPaises.sincronizarEstado();});
 
   Elementos.pais.addEventListener('change', () => {
@@ -594,7 +594,7 @@
       Elementos.carregarRegra.onclick = () => Render.tudo();
       Elementos.usarPadrao.onclick = () => Persistencia.usarPadrao();
       Elementos.salvarBtn.onclick = () => Persistencia.salvar()
-        .catch(erro => Util.setStatus('Erro: ' + erro.message, 'error'));
+        .catch(erro => Util.setStatus('Erro: ' + AudescErros.mensagem(erro), 'error'));
       Elementos.servicosBox.addEventListener('change', () => Render.preview());
       Elementos.camposBox.addEventListener('change', () => Render.preview());
       Elementos.limitesBox.addEventListener('input', () => Render.preview());

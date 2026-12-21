@@ -3,6 +3,7 @@
 <head><meta name="robots" content="noindex,nofollow"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://audesc-events-api-testes.onrender.com https://vdtwfqnjfqswliefwccx.supabase.co https://nominatim.openstreetmap.org; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdn.paddle.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: data: https://vdtwfqnjfqswliefwccx.supabase.co https://audesc-events-api-testes.onrender.com; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>TESTES — Audesc - Pagamento</title>
+<script src="/data/mensagens-erros.js?v=1"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.paddle.com/paddle/v2/paddle.js"></script>
 <style>
@@ -16,7 +17,7 @@ button{padding:12px 16px;font-size:1rem;cursor:pointer;border-radius:8px;border:
 <body><aside aria-label="Ambiente de testes" style="padding:12px;background:#fff3b0;color:#111;border:2px solid #333;font:1rem system-ui"><strong>AUDESC — AMBIENTE DE TESTES.</strong> Use somente dados fictícios e a senha exclusiva de testes. As cobranças pelo Asaas Sandbox são simulações e não movimentam dinheiro.</aside>
 <h1>Pagamento do evento</h1>
 <p><a href="meus-eventos.html">Voltar para Meus Eventos</a></p>
-<div id="status" class="msg">Carregando dados do evento...</div>
+<div id="status" class="msg" role="status" aria-live="polite" aria-atomic="true">Carregando dados do evento...</div>
 <div id="conteudo"></div>
 <script src="data/servicos.js"></script>
 <script src="data/cobranca-pagamento.js"></script>
@@ -30,7 +31,7 @@ let eventoAtual=null,paddleInicializado=false,pagamentoIniciado=false,monitorame
 function t(v){return v||'—'}
 function setMsg(msg,cls){const el=document.getElementById('status');el.textContent=msg;el.className='msg'+(cls?' '+cls:'')}
 function sessionAgeMinutes(session){const raw=session?.user?.last_sign_in_at||session?.created_at||session?.expires_at;if(!raw)return 999999;const base=new Date(raw).getTime();if(!base||Number.isNaN(base))return 999999;return (Date.now()-base)/60000}
-async function inicializarPaddle(){if(paddleInicializado)return;const r=await fetch(API+'/pagamentos/paddle/config');const cfg=await r.json();if(!r.ok)throw new Error(cfg.error||'Não foi possível carregar configuração do Paddle.');if(cfg.environment==='sandbox')Paddle.Environment.set('sandbox');Paddle.Initialize({
+async function inicializarPaddle(){if(paddleInicializado)return;const r=await fetch(API+'/pagamentos/paddle/config');const cfg=await r.json();if(!r.ok)throw AudescErros.resposta(new Error(cfg.error||'Não foi possível carregar configuração do Paddle.'), cfg, r.status);if(cfg.environment==='sandbox')Paddle.Environment.set('sandbox');Paddle.Initialize({
  token:cfg.client_token,
  checkout:{
   settings:{displayMode:'overlay',theme:'light',locale:'pt'},
@@ -91,7 +92,7 @@ async function calcularPagamento(cupom=''){
  const url=API+'/pagamentos/calcular/'+encodeURIComponent(eventoAtual.id)+(cupom?'?cupom='+encodeURIComponent(cupom):'');
  const r=await fetch(url,{headers:{'Authorization':'Bearer '+session.access_token}});
  const dataCalc=await r.json();
- if(!r.ok) throw new Error(dataCalc.error||'Erro ao calcular pagamento.');
+ if(!r.ok) throw AudescErros.resposta(new Error(dataCalc.error||'Erro ao calcular pagamento.'), dataCalc, r.status);
  calculoAtual=dataCalc.calculo;
  return calculoAtual;
 }
@@ -104,7 +105,7 @@ async function aplicarCupom(){
   renderEvento(eventoAtual);
   setMsg(cupom?'Cupom aplicado com sucesso.':'Cupom removido.', 'success');
  }catch(e){
-  setMsg('Cupom inválido: '+(e.message||'não foi possível aplicar.'),'error');
+  setMsg('Cupom inválido: '+(AudescErros.mensagem(e, 'não foi possível aplicar.')),'error');
  }
 }
 
@@ -140,7 +141,7 @@ async function acompanharConfirmacaoPagamento(){
  setMsg('Pagamento realizado, mas a confirmação ainda está sendo processada. Aguarde alguns instantes ou volte para Meus Eventos.', '');
 }
 
-async function carregar(){const id=new URLSearchParams(location.search).get('evento');if(!id){setMsg('Evento não informado.','error');return}const {data}=await sb.auth.getSession();const session=data?.session;if(!session||sessionAgeMinutes(session)>SESSION_MAX_MINUTES){await sb.auth.signOut();setMsg('Por segurança, acesse novamente a página Meus Eventos e solicite um novo link de validação.','error');return}try{const r=await fetch(API+'/meus-eventos/'+encodeURIComponent(id),{headers:{'Authorization':'Bearer '+session.access_token}});const data=await r.json();if(!r.ok)throw new Error(data.error||'Erro ao carregar evento.');eventoAtual=data.evento;if(!pagamentoBloqueadoPorAgenda(eventoAtual)){await calcularPagamento();}renderEvento(eventoAtual);setMsg(pagamentoBloqueadoPorAgenda(eventoAtual)?mensagemAgenda(eventoAtual):(window.AudescCobrancaPagamento.manual(calculoAtual)?'Confira abaixo as informações de cobrança deste evento.':'Confira os dados do evento e prossiga para o pagamento.'),'');const tx=new URLSearchParams(location.search).get('_ptxn');if(tx&&!window.AudescCobrancaPagamento.manual(calculoAtual)&&!pagamentoBloqueadoPorAgenda(eventoAtual)){setMsg('Abrindo checkout do Paddle...','');await abrirCheckoutPaddle(tx);history.replaceState({},document.title,'pagamento.html?evento='+encodeURIComponent(id))}}catch(e){setMsg('Erro: '+(e.message||'não foi possível carregar o evento.'),'error')}}
+async function carregar(){const id=new URLSearchParams(location.search).get('evento');if(!id){setMsg('Evento não informado.','error');return}const {data}=await sb.auth.getSession();const session=data?.session;if(!session||sessionAgeMinutes(session)>SESSION_MAX_MINUTES){await sb.auth.signOut();setMsg('Por segurança, acesse novamente a página Meus Eventos e solicite um novo link de validação.','error');return}try{const r=await fetch(API+'/meus-eventos/'+encodeURIComponent(id),{headers:{'Authorization':'Bearer '+session.access_token}});const data=await r.json();if(!r.ok)throw AudescErros.resposta(new Error(data.error||'Erro ao carregar evento.'), data, r.status);eventoAtual=data.evento;if(!pagamentoBloqueadoPorAgenda(eventoAtual)){await calcularPagamento();}renderEvento(eventoAtual);setMsg(pagamentoBloqueadoPorAgenda(eventoAtual)?mensagemAgenda(eventoAtual):(window.AudescCobrancaPagamento.manual(calculoAtual)?'Confira abaixo as informações de cobrança deste evento.':'Confira os dados do evento e prossiga para o pagamento.'),'');const tx=new URLSearchParams(location.search).get('_ptxn');if(tx&&!window.AudescCobrancaPagamento.manual(calculoAtual)&&!pagamentoBloqueadoPorAgenda(eventoAtual)){setMsg('Abrindo checkout do Paddle...','');await abrirCheckoutPaddle(tx);history.replaceState({},document.title,'pagamento.html?evento='+encodeURIComponent(id))}}catch(e){setMsg('Erro: '+(AudescErros.mensagem(e, 'não foi possível carregar o evento.')),'error')}}
 function rotuloUnidadePagamento(ev){
  const locais=window.AUDESC_UNIDADES_ADMINISTRATIVAS||{};
  return locais[ev.pais]?.rotulo || 'Unidade administrativa';
@@ -222,7 +223,7 @@ async function pagar(){
  if(pagamentoBloqueadoPorAgenda(eventoAtual)){setMsg(mensagemAgenda(eventoAtual),'');return;}
  const asaasBillingType=document.getElementById('asaasBillingType')?.value||'';
  const cupomAtual=(document.getElementById('cupomInput')?.value||calculoAtual?.cupom_codigo||'').trim();
- try{ await calcularPagamento(cupomAtual); }catch(e){ setMsg('Cupom inválido: '+(e.message||'não foi possível aplicar.'),'error'); return; }
+ try{ await calcularPagamento(cupomAtual); }catch(e){ setMsg('Cupom inválido: '+(AudescErros.mensagem(e, 'não foi possível aplicar.')),'error'); return; }
  if(window.AudescCobrancaPagamento.manual(calculoAtual)){renderEvento(eventoAtual);setMsg('Confira abaixo as informações de cobrança deste evento.','');return;}
  const gateway = gatewayPagamento();
  if(gateway==='asaas'){
@@ -234,11 +235,11 @@ async function pagar(){
     headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token},
     body:JSON.stringify({evento_id:eventoAtual.id,cupom:cupomAtual,...(asaasBillingType?{billing_type:asaasBillingType}:{})})});
    const result=await r.json();
-   if(!r.ok)throw Error(result.error||'Falha ao iniciar a simulação.');
+   if(!r.ok)throw AudescErros.resposta(Error(result.error||'Falha ao iniciar a simulação.'), result, r.status);
    const url=new URL(result.checkout_url);
    if(url.origin!=='https://sandbox.asaas.com')throw Error('Destino de teste inválido.');
    location.assign(url.href);
-  }catch(e){pagamentoIniciado=false;setMsg(e.message,'error');}
+  }catch(e){pagamentoIniciado=false;setMsg(AudescErros.mensagem(e),'error');}
   return;
  }
 
@@ -252,7 +253,7 @@ async function pagar(){
     body:JSON.stringify({evento_id:eventoAtual.id,cupom:cupomAtual})
    });
    const data=await r.json();
-   if(!r.ok)throw new Error(data.error||'Erro ao criar pagamento Mercado Pago.');
+   if(!r.ok)throw AudescErros.resposta(new Error(data.error||'Erro ao criar pagamento Mercado Pago.'), data, r.status);
 
    if(data.ja_pago){
     setMsg('Este evento já está marcado como pago.','success');
@@ -267,7 +268,7 @@ async function pagar(){
    window.location.href = data.checkout_url;
    return;
   }catch(e){
-   setMsg('Erro ao iniciar pagamento no Mercado Pago: '+(e.message||'falha desconhecida.'),'error');
+   setMsg('Erro ao iniciar pagamento no Mercado Pago: '+(AudescErros.mensagem(e, 'falha desconhecida.')),'error');
    return;
   }
  }
@@ -280,7 +281,7 @@ async function pagar(){
    body:JSON.stringify({evento_id:eventoAtual.id,cupom:cupomAtual})
   });
   const data=await r.json();
-  if(!r.ok)throw new Error(data.error||'Erro ao criar pagamento.');
+  if(!r.ok)throw AudescErros.resposta(new Error(data.error||'Erro ao criar pagamento.'), data, r.status);
 
   if(data.ja_pago){
    setMsg('Este evento já está marcado como pago.','success');
@@ -294,7 +295,7 @@ async function pagar(){
   await abrirCheckoutPaddle(txId);
   acompanharConfirmacaoPagamento();
  }catch(e){
-  setMsg('Erro ao iniciar pagamento: '+(e.message||'falha desconhecida.'),'error');
+  setMsg('Erro ao iniciar pagamento: '+(AudescErros.mensagem(e, 'falha desconhecida.')),'error');
  }
 }
 carregar();

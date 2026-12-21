@@ -138,9 +138,10 @@
   </section>
 </main>
 
+<script src="/data/mensagens-erros.js?v=1"></script>
 <script src="livekit-config.js"></script>
 <script src="common.js"></script>
-<script src="traducao-piloto.js?v=2"></script>
+<script src="traducao-piloto.js?v=2&erros=1"></script>
 <script>
 (function() {
   const C = window.AudescLiveCommon;
@@ -190,7 +191,7 @@
     try{
       const resp=await fetch(EVENTS_API_URL+'/public/avaliacoes/configuracao',{cache:'no-store'});
       const cfg=await resp.json();
-      if(!resp.ok) throw new Error(cfg.error||'Falha ao consultar configuração.');
+      if(!resp.ok) throw AudescErros.resposta(new Error(cfg.error||'Falha ao consultar configuração.'), cfg, resp.status);
       avaliacaoInstantaneaHabilitada=cfg.avaliacao_instantanea_ativa!==false;
       aplicarItensAvaliacaoFinal(cfg.itens_avaliacao);
     }catch(e){
@@ -313,11 +314,11 @@
     try{
       const r=await fetch(EVENTS_API_URL+'/public/salas/'+encodeURIComponent(roomCode)+'/encerramento-automatico',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ouvinte_id:listenerId})});
       const j=await r.json().catch(()=>({}));
-      if(!r.ok) throw new Error(j.error||'Não foi possível preparar a avaliação final.');
+      if(!r.ok) throw AudescErros.resposta(new Error(j.error||'Não foi possível preparar a avaliação final.'), j, r.status);
       await aguardarAvaliacaoFinal();
       if(j.avaliacao_ativa===false || !j.elegivel) encerrarCicloAvaliacaoFinal('Status: transmissão encerrada. De volta à entrada da sala.');
     }catch(e){
-      C.setStatus('receiverStatus2','Status: transmissão encerrada. Não foi possível preparar a avaliação final: '+(e.message||e),'warning');
+      C.setStatus('receiverStatus2','Status: transmissão encerrada. Não foi possível preparar a avaliação final: '+(AudescErros.mensagem(e)),'warning');
       encerrarCicloAvaliacaoFinal('Status: transmissão encerrada.');
     }
   }
@@ -326,7 +327,7 @@
     try{
       const r=await fetch(EVENTS_API_URL+'/public/salas/'+encodeURIComponent(roomCode)+'/avaliacao/status?ouvinte_id='+encodeURIComponent(listenerId),{cache:'no-store'});
       const j=await r.json().catch(()=>({}));
-      if(!r.ok) throw new Error(j.error || 'Não foi possível consultar a avaliação final.');
+      if(!r.ok) throw AudescErros.resposta(new Error(j.error || 'Não foi possível consultar a avaliação final.'), j, r.status);
       const panel=document.getElementById('evaluationPanel');
       const abrir=document.getElementById('openEvaluationBtn');
       const dispensar=document.getElementById('dismissEvaluationBtn');
@@ -351,7 +352,7 @@
       }
       return j;
     }catch(e){
-      C.setStatus('receiverStatus2','Status: não foi possível carregar a avaliação final: '+(e.message||e),'warning');
+      C.setStatus('receiverStatus2','Status: não foi possível carregar a avaliação final: '+(AudescErros.mensagem(e)),'warning');
       return {disponivel:false,erro:true};
     }
   }
@@ -670,7 +671,7 @@
     try{
       const r = await fetch(EVENTS_API_URL + '/public/salas/' + encodeURIComponent(roomCode) + '/janela-transmissao');
       const j = await r.json().catch(()=>({}));
-      if(!r.ok) throw new Error(j.error || 'Não foi possível consultar a janela de transmissão.');
+      if(!r.ok) throw AudescErros.resposta(new Error(j.error || 'Não foi possível consultar a janela de transmissão.'), j, r.status);
       return j;
     }catch(e){
       return null;
@@ -867,8 +868,8 @@
       C.writeValue('receiverName', receiverName);
       await connectRoom(false);
     } catch (error) {
-      C.setStatus('receiverStatus', 'Status: erro ao entrar. ' + (error && error.message ? error.message : 'Falha desconhecida.'), 'warning');
-      C.setStatus('diagnosticBox', '' + (error && error.message ? error.message : 'Falha desconhecida.'), 'warning');
+      C.setStatus('receiverStatus', 'Status: erro ao entrar. ' + (AudescErros.mensagem(error, 'Falha desconhecida.')), 'warning');
+      C.setStatus('diagnosticBox', '' + (AudescErros.mensagem(error, 'Falha desconhecida.')), 'warning');
     }
   });
   document.getElementById('resumeLastRoomBtn').addEventListener('click', async () => {
@@ -885,8 +886,8 @@
       C.setStatus('receiverStatus', 'Status: retomando a última sala. Aguarde alguns segundos.', 'warning');
       await connectRoom(true);
     } catch (error) {
-      C.setStatus('receiverStatus', 'Status: erro ao retomar a última sala. ' + (error && error.message ? error.message : 'Falha desconhecida.'), 'warning');
-      C.setStatus('diagnosticBox', '' + (error && error.message ? error.message : 'Falha ao retomar a sala.'), 'warning');
+      C.setStatus('receiverStatus', 'Status: erro ao retomar a última sala. ' + (AudescErros.mensagem(error, 'Falha desconhecida.')), 'warning');
+      C.setStatus('diagnosticBox', '' + (AudescErros.mensagem(error, 'Falha ao retomar a sala.')), 'warning');
     }
   });
   document.getElementById('feedbackNormalBtn').addEventListener('click', () => { trySendListenerMessage({ type:'feedback', text:'Áudio normal.' }, 'Mensagem enviada: áudio normal.'); });
@@ -924,7 +925,7 @@
 
   document.getElementById('openADEvaluationBtn').addEventListener('click',()=>{if(!avaliacaoInstantaneaHabilitada)return;document.getElementById('adEvaluationPanel').hidden=false;document.getElementById('adEvaluationScore').focus();});
   document.getElementById('adEvaluationScore').addEventListener('change',()=>{document.getElementById('adEvaluationCommentLabel').textContent=document.getElementById('adEvaluationScore').value==='5'?'Fique à vontade para fazer um elogio.':'Fique à vontade para dizer por que não deu todas as estrelas.';});
-  document.getElementById('adEvaluationForm').addEventListener('submit',async(e)=>{e.preventDefault();if(!avaliacaoInstantaneaHabilitada||!currentADEvaluationRequest)return;const payload={pedido_id:currentADEvaluationRequest.id,ouvinte_id:listenerId,nome_ouvinte:receiverName,nota:Number(document.getElementById('adEvaluationScore').value),comentario:document.getElementById('adEvaluationComment').value};try{const resp=await fetch(EVENTS_API_URL+'/public/salas/'+encodeURIComponent(roomCode)+'/avaliacao-instantanea',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});const j=await resp.json();if(!resp.ok)throw new Error(j.error);C.setStatus('adEvaluationStatus','Avaliação enviada ao audiodescritor.','success');const notaEnviada=payload.nota;const comentarioEnviado=(payload.comentario||'').trim();const textoAvaliacaoEnviada='Avaliação enviada: '+notaEnviada+' de 5 estrelas'+(comentarioEnviado?' - '+comentarioEnviado:'.');addMessage('Sistema',textoAvaliacaoEnviada,false,false);document.getElementById('openADEvaluationBtn').disabled=true;document.getElementById('adEvaluationPanel').hidden=true;document.getElementById('adEvaluationForm').querySelector('button[type=submit]').disabled=true;lastSubmittedADEvaluationRequestId=currentADEvaluationRequest.id;currentADEvaluationRequest=null;}catch(err){C.setStatus('adEvaluationStatus',err.message||'Não foi possível enviar.','warning');}});
+  document.getElementById('adEvaluationForm').addEventListener('submit',async(e)=>{e.preventDefault();if(!avaliacaoInstantaneaHabilitada||!currentADEvaluationRequest)return;const payload={pedido_id:currentADEvaluationRequest.id,ouvinte_id:listenerId,nome_ouvinte:receiverName,nota:Number(document.getElementById('adEvaluationScore').value),comentario:document.getElementById('adEvaluationComment').value};try{const resp=await fetch(EVENTS_API_URL+'/public/salas/'+encodeURIComponent(roomCode)+'/avaliacao-instantanea',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});const j=await resp.json();if(!resp.ok)throw AudescErros.resposta(new Error(j.error), j, resp.status);C.setStatus('adEvaluationStatus','Avaliação enviada ao audiodescritor.','success');const notaEnviada=payload.nota;const comentarioEnviado=(payload.comentario||'').trim();const textoAvaliacaoEnviada='Avaliação enviada: '+notaEnviada+' de 5 estrelas'+(comentarioEnviado?' - '+comentarioEnviado:'.');addMessage('Sistema',textoAvaliacaoEnviada,false,false);document.getElementById('openADEvaluationBtn').disabled=true;document.getElementById('adEvaluationPanel').hidden=true;document.getElementById('adEvaluationForm').querySelector('button[type=submit]').disabled=true;lastSubmittedADEvaluationRequestId=currentADEvaluationRequest.id;currentADEvaluationRequest=null;}catch(err){C.setStatus('adEvaluationStatus',AudescErros.mensagem(err, 'Não foi possível enviar.'),'warning');}});
   document.getElementById('openEvaluationBtn').addEventListener('click',()=>{
     finalEvaluationFormOpen=true;
     pararAnuncioRepetidoAvaliacaoFinal();
@@ -942,7 +943,7 @@
     if(itensAvaliacaoFinal.qualidade_audio?.exibir!==false) payload.qualidade_audio=evaluationAudio.value;
     if(itensAvaliacaoFinal.autonomia?.exibir!==false) payload.autonomia=evaluationAutonomy.value;
     if(itensAvaliacaoFinal.recomendacao?.exibir!==false) payload.recomendacao=evaluationRecommendation.value;
-    if(itensAvaliacaoFinal.comentario?.exibir!==false) payload.comentario=evaluationComment.value;try{const r=await fetch(EVENTS_API_URL+'/public/salas/'+encodeURIComponent(roomCode)+'/avaliacao',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});const j=await r.json();if(!r.ok)throw new Error(j.error);C.setStatus('evaluationStatus','Avaliação enviada. Obrigado por ajudar a melhorar o Audesc.','success');window.setTimeout(()=>encerrarCicloAvaliacaoFinal('Status: avaliação enviada com sucesso. De volta à entrada da sala.'),1200);}catch(err){if(enviar)enviar.disabled=false;C.setStatus('evaluationStatus',err.message||'Não foi possível enviar.','warning');}});
+    if(itensAvaliacaoFinal.comentario?.exibir!==false) payload.comentario=evaluationComment.value;try{const r=await fetch(EVENTS_API_URL+'/public/salas/'+encodeURIComponent(roomCode)+'/avaliacao',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});const j=await r.json();if(!r.ok)throw AudescErros.resposta(new Error(j.error), j, r.status);C.setStatus('evaluationStatus','Avaliação enviada. Obrigado por ajudar a melhorar o Audesc.','success');window.setTimeout(()=>encerrarCicloAvaliacaoFinal('Status: avaliação enviada com sucesso. De volta à entrada da sala.'),1200);}catch(err){if(enviar)enviar.disabled=false;C.setStatus('evaluationStatus',AudescErros.mensagem(err, 'Não foi possível enviar.'),'warning');}});
   window.addEventListener('beforeunload',registrarSaida);
   setupSoundAlertControls();
 
@@ -969,7 +970,7 @@
       C.setStatus('receiverStatus', 'Status: restaurando a conexão anterior. Aguarde alguns segundos.', 'warning');
       connectRoom(true).catch(error => {
         C.setStatus('receiverStatus', 'Status: não foi possível restaurar a conexão anterior. Você pode tentar entrar novamente.', 'warning');
-        C.setStatus('diagnosticBox', '' + (error && error.message ? error.message : 'Falha ao restaurar a sala.'), 'warning');
+        C.setStatus('diagnosticBox', '' + (AudescErros.mensagem(error, 'Falha ao restaurar a sala.')), 'warning');
       });
     }
   }

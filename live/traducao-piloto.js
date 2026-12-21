@@ -49,7 +49,7 @@
         const response = await fetch(API + '/salas/' + encodeURIComponent(s.roomCode) + '/traducao-piloto/token', {
           method: 'POST', headers: {'Content-Type': 'application/json'},
           body: JSON.stringify({senha: s.eventPassword, idioma: lang, reserva: ch.reserva})});
-        const data = await response.json(); if (!response.ok) throw new Error(data.error);
+        const data = await response.json(); if (!response.ok) throw AudescErros.resposta(new Error(data.error), data, response.status);
         ch.authorized = true; ch.reserva = data.reserva;
         if (ch.closed || version !== generation || room !== currentRoom) {
           fetch(API + '/salas/' + encodeURIComponent(s.roomCode) + '/traducao-piloto/release', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({senha:s.eventPassword,idioma:lang,reserva:ch.reserva})}).catch(()=>{});
@@ -115,7 +115,7 @@
         };
         ch.ws.onerror = () => stopLanguage(lang, 'Falha de conexão com o tradutor.');
         ch.ws.onclose = () => { if (!ch.closed) stopLanguage(lang, 'Conexão do tradutor encerrada.'); };
-      } catch (e) { stopLanguage(lang, e.message || 'Não foi possível iniciar a tradução.'); }
+      } catch (e) { stopLanguage(lang, AudescErros.mensagem(e, 'Não foi possível iniciar a tradução.')); }
     }
     function reconcile() {
       for (const lang of Object.keys(names)) {

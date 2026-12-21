@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>TESTES — Cadastrar evento — Audesc</title>
+<script src="/data/mensagens-erros.js?v=1"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
 body{font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;line-height:1.5;margin:0;background:#f7f7f7;color:#111}
@@ -236,7 +237,7 @@ document.getElementById('validarOtpCadastro').onclick=async()=>{
   statusOtpCadastro('Código confirmado. E-mail validado.','success');
   showForm(data.session.user?.email||emailPendenteCadastro);
  }catch(e){
-  statusOtpCadastro('Erro: '+(e.message||'código inválido ou expirado.'),'error');
+  statusOtpCadastro(AudescErros.mensagem(e, 'Código de validação inválido ou expirado. Solicite um novo código.'),'error');
  }finally{btn.disabled=false}
 };
 document.getElementById('reenviarOtpCadastro').onclick=async()=>{
@@ -244,7 +245,7 @@ document.getElementById('reenviarOtpCadastro').onclick=async()=>{
  if(!emailPendenteCadastro){statusOtpCadastro('Informe novamente o e-mail antes de reenviar.','error');return}
  btn.disabled=true;statusOtpCadastro('Solicitando novo link e código...','');
  try{await enviarOtpCadastro(emailPendenteCadastro);statusOtpCadastro('Novo e-mail enviado. Verifique sua caixa de entrada.','success')}
- catch(e){statusOtpCadastro('Erro: '+(e.message||'não foi possível reenviar.'),'error')}
+ catch(e){statusOtpCadastro('Erro: '+(AudescErros.mensagem(e, 'não foi possível reenviar.')),'error')}
  finally{btn.disabled=false}
 };
 document.getElementById('sendLinkBtn').onclick=async()=>{
@@ -258,7 +259,7 @@ document.getElementById('sendLinkBtn').onclick=async()=>{
   mostrarOtpCadastro();
   setStatus('emailStatus','Enviamos um e-mail com um link e um código de 6 dígitos. Use a opção que preferir. Caso não chegue em alguns minutos, verifique a caixa de Spam.','success');
   statusOtpCadastro('Digite o código recebido ou, se preferir, use o link do mesmo e-mail.','');
- }catch(e){setStatus('emailStatus','Erro ao enviar validação: '+(e.message||'falha desconhecida.'),'error')}
+ }catch(e){setStatus('emailStatus','Erro ao enviar validação: '+(AudescErros.mensagem(e, 'falha desconhecida.')),'error')}
  finally{btn.disabled=false}
 };
 
@@ -433,7 +434,7 @@ async function geocodeViaBackend(q, contexto){
  const params=new URLSearchParams({q, pais:contexto.pais||'', uf:contexto.uf||'', ufTexto:contexto.ufTexto||'', paisCodigo:contexto.paisCodigo||'', unidadeCodigo:contexto.unidadeCodigo||''});
  const r=await fetch(API_URL+'/geocode?'+params.toString());
  const j=await r.json().catch(()=>({}));
- if(!r.ok) throw new Error(j.error||'Não foi possível buscar as coordenadas.');
+ if(!r.ok) throw AudescErros.resposta(new Error(j.error||'Não foi possível buscar as coordenadas.'), j, r.status);
  const info=j.resultado;
  if(!info) throw new Error('Local não encontrado.');
  return {lat:info.lat, lon:info.lon, display_name:info.endereco||info.nome||'', provider:info.provedor};
@@ -502,7 +503,7 @@ async function buscarSugestoesLocal(q){
  sugestoesLocalAbort=new AbortController();
  const r=await fetch(API_URL+'/geocode/sugestoes?'+params.toString(),{signal:sugestoesLocalAbort.signal});
  const j=await r.json().catch(()=>({}));
- if(!r.ok) throw new Error(j.error||'Não foi possível buscar sugestões.');
+ if(!r.ok) throw AudescErros.resposta(new Error(j.error||'Não foi possível buscar sugestões.'), j, r.status);
  diagnosticoSugestoesLocal={
   indisponivelTemporariamente:Boolean(j.indisponivel_temporariamente),
   googleIndisponivel:Boolean(j.google_indisponivel),
@@ -571,7 +572,7 @@ function renderizarSugestoesLocal(lista){
     registrarLocalSelecionado(selecionado);
     fecharSugestoesLocal();
     setLocalizacaoStatus('Local selecionado com nome, endereço e coordenadas. Confira o país e a unidade administrativa.','success');
-   }catch(e){setLocalizacaoStatus(e.message||'Não foi possível selecionar o local.','error');}
+   }catch(e){setLocalizacaoStatus(AudescErros.mensagem(e, 'Não foi possível selecionar o local.'),'error');}
   });
   box.appendChild(b);
  });
@@ -588,7 +589,7 @@ function configurarBuscaAssistidaLocal(){
   setLocalizacaoStatus('Buscando sugestões de locais...','');
   sugestoesLocalTimer=setTimeout(async()=>{
    try{renderizarSugestoesLocal(await buscarSugestoesLocal(q));}
-   catch(e){if(e.name!=='AbortError'){fecharSugestoesLocal();setLocalizacaoStatus(e.message||'Não foi possível buscar sugestões.','error');}}
+   catch(e){if(e.name!=='AbortError'){fecharSugestoesLocal();setLocalizacaoStatus(AudescErros.mensagem(e, 'Não foi possível buscar sugestões.'),'error');}}
   },400);
  });
  input.addEventListener('keydown',e=>{
@@ -613,14 +614,14 @@ document.getElementById('usarMinhaLocalizacao')?.addEventListener('click',()=>{
   const lat=pos.coords.latitude, lon=pos.coords.longitude; preencherCoordenadas(lat,lon);
   try{const info=await reverseGeocode(lat,lon); const a=info.address||{}; ajustarPaisUfPorCodigo(a.country_code,a.state_code||a['ISO3166-2-lvl4']?.split('-').pop(),a.state); salvarLocalizacaoPreferidaCadastro('geolocalizacao'); if(info.display_name) document.getElementById('local_evento').value=info.display_name; setLocalizacaoStatus('Localização preenchida com sucesso. Confira o endereço, país e unidade administrativa.','success');}
   catch(e){setLocalizacaoStatus('Coordenadas preenchidas. Confira país e unidade administrativa manualmente.','success');}
- },err=>{setLocalizacaoStatus('Não foi possível obter a localização: '+(err.message||'permissão negada.'),'error')},{enableHighAccuracy:true,timeout:12000,maximumAge:60000});
+ },err=>{setLocalizacaoStatus('Não foi possível obter a localização: '+(AudescErros.mensagem(err, 'permissão negada.')),'error')},{enableHighAccuracy:true,timeout:12000,maximumAge:60000});
 });
 document.getElementById('buscarCoordenadasEndereco')?.addEventListener('click',async()=>{
  const q=document.getElementById('local_evento').value.trim();
  if(!q){setLocalizacaoStatus('Informe o nome ou endereço do local antes de buscar.','error');return;}
  setLocalizacaoStatus('Buscando coordenadas do endereço...','');
  try{const info=await geocodeEndereco(q); preencherCoordenadas(info.lat, info.lon); const a=info.address||{}; ajustarPaisUfPorCodigo(a.country_code,a.state_code||a['ISO3166-2-lvl4']?.split('-').pop()); setLocalizacaoStatus('Coordenadas encontradas. Confira se correspondem ao local correto.','success');}
- catch(e){setLocalizacaoStatus(e.message||'Não foi possível buscar as coordenadas.','error')}
+ catch(e){setLocalizacaoStatus(AudescErros.mensagem(e, 'Não foi possível buscar as coordenadas.'),'error')}
 });
 
 
@@ -679,7 +680,7 @@ async function enviarImagemEventoCadastro(eventoId){
  const alt=document.getElementById('imagem_evento_alt').value.trim();if(!alt)throw new Error('Informe o texto alternativo da imagem.');
  const data_url=await arquivoParaDataUrl(imagemEventoArquivo);
  const r=await fetch(API_URL+'/eventos/'+encodeURIComponent(eventoId)+'/imagem',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+accessToken},body:JSON.stringify({data_url,alt})});
- const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'Não foi possível enviar a imagem.');return j;
+ const j=await r.json().catch(()=>({}));if(!r.ok)throw AudescErros.resposta(new Error(j.error||'Não foi possível enviar a imagem.'), j, r.status);return j;
 }
 configurarImagemCadastro();
 
@@ -702,7 +703,7 @@ document.getElementById('eventoForm').onsubmit=async(e)=>{
  data.tipo_servico=window.AUDESC_CONFIG?.servicos.getPrincipalLegado(data.servicos_solicitados)||'audesc_transmissao';
  if(!data.servicos_solicitados.length){setStatus('status','Selecione pelo menos um serviço.','error');btn.disabled=false;return;}
  aplicarRegrasServicoNoPayload(data);
- try{ validarLimitesAntesDeEnviar(); }catch(err){ setStatus('status', err.message, 'error'); btn.disabled=false; return; }
+ try{ validarLimitesAntesDeEnviar(); }catch(err){ setStatus('status', AudescErros.mensagem(err), 'error'); btn.disabled=false; return; }
  const ctxLocalizacao=contextoBuscaEndereco();
  data.pais_codigo=ctxLocalizacao.paisCodigo || '';
  data.unidade_codigo=ctxLocalizacao.unidadeCodigo || '';
@@ -722,14 +723,14 @@ document.getElementById('eventoForm').onsubmit=async(e)=>{
  // Enviar data/hora local exatamente como digitada; o backend converte usando o timezone do evento.
  try{
   const r=await fetch(API_URL+'/criar-evento',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+accessToken},body:JSON.stringify(data)});
-  const j=await r.json();if(!r.ok){if(j.code==='LIMITE_EVENTOS_SEM_LIBERACAO'){setStatus('status',j.error,'error');document.getElementById('status').focus();return;}throw new Error(j.error||'Erro ao enviar solicitação.');}
+  const j=await r.json();if(!r.ok){if(j.code==='LIMITE_EVENTOS_SEM_LIBERACAO'){setStatus('status',AudescErros.mensagem(j),'error');document.getElementById('status').focus();return;}throw new Error(j.error||'Erro ao enviar solicitação.');}
   if(imagemEventoArquivo&&j.evento?.id) await enviarImagemEventoCadastro(j.evento.id);
   const status = document.getElementById('status');
   status.className = 'status success';
   status.innerHTML = mensagemConfirmacaoCadastro(j);
   form.reset();imagemEventoArquivo=null;document.getElementById('imagemPreviewBox')?.classList.add('hidden');document.getElementById('removerImagemSelecionada')?.classList.add('hidden');atualizarOpcoesServico();atualizarLocalizacao();atualizarModalidade();aplicarLimitesTextoFormulario();
   status.focus();
- }catch(err){setStatus('status','Erro: '+(err.message||'não foi possível enviar.'),'error')}
+ }catch(err){setStatus('status','Erro: '+(AudescErros.mensagem(err, 'não foi possível enviar.')),'error')}
  finally{btn.disabled=false}
 };
 

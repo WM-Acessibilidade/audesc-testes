@@ -317,9 +317,10 @@
   </form>
 </dialog>
 
+<script src="/data/mensagens-erros.js?v=1"></script>
 <script src="livekit-config.js"></script>
 <script src="common.js"></script>
-<script src="traducao-piloto.js?v=2"></script>
+<script src="traducao-piloto.js?v=2&erros=1"></script>
 <script>
 (function() {
   const C = window.AudescLiveCommon;
@@ -386,7 +387,7 @@
       const u=EVENTS_API_URL+'/salas/'+encodeURIComponent(roomCode)+'/avaliacao-instantanea/estado-transmissor?senha='+encodeURIComponent(eventPassword);
       const r=await fetch(u,{cache:'no-store'});
       const j=await r.json();
-      if(!r.ok) throw new Error(j.error||'Não foi possível recuperar o estado da avaliação.');
+      if(!r.ok) throw AudescErros.resposta(new Error(j.error||'Não foi possível recuperar o estado da avaliação.'), j, r.status);
       if(j.ativa===false){
         avaliacaoInstantaneaHabilitada=false;
         const btn=document.getElementById('requestADEvaluationBtn');
@@ -422,7 +423,7 @@
     try{
       const r=await fetch(EVENTS_API_URL+'/public/avaliacoes/configuracao',{cache:'no-store'});
       const j=await r.json();
-      if(!r.ok) throw new Error(j.error||'Falha ao consultar configuração.');
+      if(!r.ok) throw AudescErros.resposta(new Error(j.error||'Falha ao consultar configuração.'), j, r.status);
       avaliacaoInstantaneaHabilitada=j.avaliacao_instantanea_ativa!==false;
     }catch(e){
       avaliacaoInstantaneaHabilitada=false;
@@ -619,7 +620,7 @@
           results.push(info.ok ? 'Microfone disponível.' : 'Microfone sem trilha de áudio disponível.');
           if (testStream && testStream !== micStream) stopStream(testStream);
         } catch (error) {
-          results.push('Microfone não autorizado ou indisponível: ' + (error && error.message ? error.message : 'falha desconhecida.'));
+          results.push('Microfone não autorizado ou indisponível: ' + (AudescErros.mensagem(error, 'falha desconhecida.')));
         }
       } else {
         results.push('Este navegador não oferece acesso ao microfone.');
@@ -736,7 +737,7 @@
         C.setStatus('computerAudioStatus', 'Áudio do computador removido da transmissão.', 'warning');
         announceAudio('Áudio do computador removido da transmissão.', 'warning');
         if (room && activeSession) publishConfiguredAudio().catch(error => {
-          C.setStatus('diagnosticBox', '' + (error && error.message ? error.message : 'Falha ao atualizar fonte de áudio.'), 'warning');
+          C.setStatus('diagnosticBox', '' + (AudescErros.mensagem(error, 'Falha ao atualizar fonte de áudio.')), 'warning');
         });
       });
     });
@@ -902,7 +903,7 @@
       C.setStatus('muteStatus', mode === 'computer' ? 'Transmissão ativa com áudio do computador.' : 'Microfone ativo.', 'success');
       updateAudioDiagnostics('Trilha de áudio publicada na sala.');
     } catch (error) {
-      announceAudio('Não foi possível configurar a fonte de áudio. ' + (error && error.message ? error.message : ''), 'warning');
+      announceAudio('Não foi possível configurar a fonte de áudio. ' + (AudescErros.mensagem(error, '')), 'warning');
       throw error;
     }
   }
@@ -947,7 +948,7 @@
         : 'Baixa latência desativada. Captura com ajuste padrão do navegador.');
     } catch (error) {
       control.checked = !enabled;
-      C.setStatus('lowLatencyStatus', 'Não foi possível alterar a baixa latência. ' + error.message, 'warning');
+      C.setStatus('lowLatencyStatus', 'Não foi possível alterar a baixa latência. ' + AudescErros.mensagem(error), 'warning');
     } finally {
       control.disabled = false;
     }
@@ -967,7 +968,7 @@
             C.setStatus('diagnosticBox', 'aguardando seleção manual do áudio do computador.', 'warning');
             return;
           }
-          try { await publishConfiguredAudio(); } catch (error) { C.setStatus('diagnosticBox', '' + (error && error.message ? error.message : 'Falha ao alterar fonte de áudio.'), 'warning'); }
+          try { await publishConfiguredAudio(); } catch (error) { C.setStatus('diagnosticBox', '' + (AudescErros.mensagem(error, 'Falha ao alterar fonte de áudio.')), 'warning'); }
         }
       });
     });
@@ -978,7 +979,7 @@
     const micSelect = document.getElementById('microphoneSelect');
     if (micSelect) micSelect.addEventListener('change', async () => {
       if (room && activeSession) {
-        try { await publishConfiguredAudio(); } catch (error) { C.setStatus('diagnosticBox', '' + (error && error.message ? error.message : 'Falha ao trocar microfone.'), 'warning'); }
+        try { await publishConfiguredAudio(); } catch (error) { C.setStatus('diagnosticBox', '' + (AudescErros.mensagem(error, 'Falha ao trocar microfone.')), 'warning'); }
       }
     });
 
@@ -986,7 +987,7 @@
     if (captureBtn) captureBtn.addEventListener('click', async () => {
       const stream = await captureComputerAudio();
       if (stream && room && activeSession) {
-        try { await publishConfiguredAudio(); } catch (error) { C.setStatus('diagnosticBox', '' + (error && error.message ? error.message : 'Falha ao adicionar áudio do computador.'), 'warning'); }
+        try { await publishConfiguredAudio(); } catch (error) { C.setStatus('diagnosticBox', '' + (AudescErros.mensagem(error, 'Falha ao adicionar áudio do computador.')), 'warning'); }
       }
     });
 
@@ -994,7 +995,7 @@
     if (captureSystemBtn) captureSystemBtn.addEventListener('click', async () => {
       const stream = await captureSystemAudioInput();
       if (stream && room && activeSession) {
-        try { await publishConfiguredAudio(); } catch (error) { C.setStatus('diagnosticBox', '' + (error && error.message ? error.message : 'Falha ao adicionar dispositivo de áudio do sistema.'), 'warning'); }
+        try { await publishConfiguredAudio(); } catch (error) { C.setStatus('diagnosticBox', '' + (AudescErros.mensagem(error, 'Falha ao adicionar dispositivo de áudio do sistema.')), 'warning'); }
       }
     });
 
@@ -1005,7 +1006,7 @@
       stopBtn.hidden = true;
       C.setStatus('computerAudioStatus', 'Áudio do computador removido da transmissão.', 'warning');
       if (room && activeSession) {
-        try { await publishConfiguredAudio(); } catch (error) { C.setStatus('diagnosticBox', '' + (error && error.message ? error.message : 'Falha ao remover áudio do computador.'), 'warning'); }
+        try { await publishConfiguredAudio(); } catch (error) { C.setStatus('diagnosticBox', '' + (AudescErros.mensagem(error, 'Falha ao remover áudio do computador.')), 'warning'); }
       }
     });
 
@@ -1021,7 +1022,7 @@
     const testAudioBtn = document.getElementById('testAudioSourcesBtn');
     if (testAudioBtn) testAudioBtn.addEventListener('click', () => {
       testAudioSources().catch(error => {
-        updateAudioDiagnostics(error && error.message ? error.message : 'Falha ao testar fontes de áudio.');
+        updateAudioDiagnostics(AudescErros.mensagem(error, 'Falha ao testar fontes de áudio.'));
       });
     });
 
@@ -1209,7 +1210,7 @@
     try{
       const r = await fetch(EVENTS_API_URL + '/public/salas/' + encodeURIComponent(roomCode) + '/limite-ouvintes');
       const j = await r.json().catch(()=>({}));
-      if(!r.ok) throw new Error(j.error || 'Não foi possível consultar o limite de ouvintes.');
+      if(!r.ok) throw AudescErros.resposta(new Error(j.error || 'Não foi possível consultar o limite de ouvintes.'), j, r.status);
       maxOuvintesPermitidos = Number.isFinite(Number(j.limite_ouvintes)) ? Number(j.limite_ouvintes) : null;
       return j;
     }catch(e){
@@ -1239,7 +1240,7 @@
       const sufixoModo = modo === 'entrada-transmissor' ? '?modo=entrada-transmissor' : '';
       const r = await fetch(EVENTS_API_URL + '/public/salas/' + encodeURIComponent(roomCode) + '/janela-transmissao' + sufixoModo);
       const j = await r.json().catch(()=>({}));
-      if(!r.ok) throw new Error(j.error || 'Não foi possível consultar a janela de transmissão.');
+      if(!r.ok) throw AudescErros.resposta(new Error(j.error || 'Não foi possível consultar a janela de transmissão.'), j, r.status);
       lastTransmissionWindow = j;
       return j;
     }catch(e){
@@ -1492,8 +1493,8 @@
       roomCode = existingRoom;
       await setupRoomConnection(false);
     } catch (error) {
-      C.setStatus('transmitterStatus', 'Status: erro ao iniciar. ' + (error && error.message ? error.message : 'Falha desconhecida.'), 'warning');
-      C.setStatus('diagnosticBox', '' + (error && error.message ? error.message : 'Falha desconhecida.'), 'warning');
+      C.setStatus('transmitterStatus', 'Status: erro ao iniciar. ' + (AudescErros.mensagem(error, 'Falha desconhecida.')), 'warning');
+      C.setStatus('diagnosticBox', '' + (AudescErros.mensagem(error, 'Falha desconhecida.')), 'warning');
     }
   });
   document.getElementById('resumeLastRoomBtn').addEventListener('click', async () => {
@@ -1513,8 +1514,8 @@
       C.writeValue('eventPassword', eventPassword);
       await setupRoomConnection(true);
     } catch (error) {
-      C.setStatus('transmitterStatus', 'Status: erro ao retomar a última sala. ' + (error && error.message ? error.message : 'Falha desconhecida.'), 'warning');
-      C.setStatus('diagnosticBox', '' + (error && error.message ? error.message : 'Falha desconhecida.'), 'warning');
+      C.setStatus('transmitterStatus', 'Status: erro ao retomar a última sala. ' + (AudescErros.mensagem(error, 'Falha desconhecida.')), 'warning');
+      C.setStatus('diagnosticBox', '' + (AudescErros.mensagem(error, 'Falha desconhecida.')), 'warning');
     }
   });
 
@@ -1545,7 +1546,7 @@
       addMessage('Sistema','Pedido de avaliação enviado a '+j.elegiveis+' ouvinte(s).','sistema');
       clearInterval(adEvaluationPollTimer); adEvaluationPollTimer=setInterval(pollADEvaluations,4000); pollADEvaluations();
       iniciarContagemNovoPedido(j.proximo_pedido_em);
-    }catch(e){C.setStatus('adEvaluationRequestStatus',e.message||'Falha ao pedir avaliação.','warning');}
+    }catch(e){C.setStatus('adEvaluationRequestStatus',AudescErros.mensagem(e, 'Falha ao pedir avaliação.'),'warning');}
   });
   document.getElementById('msgAdjustingBtn').addEventListener('click', async () => {
     await broadcastPayload({ type:'help-response', text:'Estamos ajustando o áudio.' }, selectedReceiver.length ? selectedReceiver : undefined);
@@ -1586,7 +1587,7 @@
   });
   document.getElementById('endBtn').addEventListener('click', async () => {
     const ok = await confirmarAcao('Deseja encerrar a transmissão e disponibilizar a avaliação aos ouvintes elegíveis?', 'Encerrar transmissão'); if(!ok)return;
-    try{const r=await fetch(EVENTS_API_URL+'/salas/'+encodeURIComponent(roomCode)+'/encerrar-transmissao',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({senha:eventPassword})});const j=await r.json();if(!r.ok)throw new Error(j.error);broadcastPayload({type:'transmission-ended',evaluationAvailable:j.avaliacao_ativa,expiresAt:j.expira_em});C.setStatus('transmitterStatus','Transmissão encerrada. Avaliação disponibilizada a '+j.elegiveis+' ouvinte(s) elegível(is) por '+j.prazo_minutos+' minutos.','success');}catch(e){C.setStatus('transmitterStatus','A transmissão foi encerrada, mas houve falha ao preparar a avaliação: '+e.message,'warning');}
+    try{const r=await fetch(EVENTS_API_URL+'/salas/'+encodeURIComponent(roomCode)+'/encerrar-transmissao',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({senha:eventPassword})});const j=await r.json();if(!r.ok)throw AudescErros.resposta(new Error(j.error), j, r.status);broadcastPayload({type:'transmission-ended',evaluationAvailable:j.avaliacao_ativa,expiresAt:j.expira_em});C.setStatus('transmitterStatus','Transmissão encerrada. Avaliação disponibilizada a '+j.elegiveis+' ouvinte(s) elegível(is) por '+j.prazo_minutos+' minutos.','success');}catch(e){C.setStatus('transmitterStatus','A transmissão foi encerrada, mas houve falha ao preparar a avaliação: '+AudescErros.mensagem(e),'warning');}
     translationPilot.stop();
     // Encerra completamente a sessão local e retorna à tela inicial,
     // mantendo o mesmo comportamento do encerramento automático.
@@ -1678,7 +1679,7 @@
     C.writeValue('eventPassword', eventPassword);
     if (saved.step === 'room' && roomCode && transmitterName) {
       setupRoomConnection(true).catch(error => {
-        C.setStatus('diagnosticBox', '' + (error && error.message ? error.message : 'Falha ao restaurar a sala.'), 'warning');
+        C.setStatus('diagnosticBox', '' + (AudescErros.mensagem(error, 'Falha ao restaurar a sala.')), 'warning');
       });
     }
   }
