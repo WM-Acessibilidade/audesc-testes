@@ -80,6 +80,15 @@ function servicoComTransmissao(servico){return !!(window.AUDESC_CONFIG?.servicos
 function servicoSomenteDivulgacao(servico){return !!(window.AUDESC_CONFIG?.servicos.temDivulgacao(servico) ?? (servico==='divulgacao_gratuita'))}
 function servicoSomenteProfissional(servico){return !!(window.AUDESC_CONFIG?.servicos.temProfissional(servico) ?? (servico==='somente_audiodescritor'||servico==='somente_consultor'))}
 function exigePagamento(ev){return ev&&ev.status_pagamento!=='pago'&&ev.status_pagamento!=='dispensado'}
+function mensagemAgendaAntesDePagar(ev){
+ const servicos=Array.isArray(ev?.servicos_solicitados)&&ev.servicos_solicitados.length
+  ? ev.servicos_solicitados : [ev?.tipo_servico];
+ const depende=window.AUDESC_SERVICOS?.requerAgendaSelecao(servicos)
+  || servicos.some(s=>['somente_audiodescritor','somente_consultor','audesc_com_audiodescritor'].includes(s));
+ const agenda=String(ev?.status_agenda||'pendente').trim();
+ if(!depende||agenda==='disponivel') return '';
+ return agenda==='indisponivel'?'Agenda indisponível':'Aguardando agenda';
+}
 async function sessao(){const {data}=await sb.auth.getSession();const s=data?.session;if(!s?.access_token)throw new Error('Sessão inválida. Acesse novamente por Meus eventos.');return s}
 async function carregarConfiguracaoFormulario(){try{const r=await fetch(API+'/formulario-config');const j=await r.json();if(r.ok&&j.config)FORMULARIO_CONFIG=j.config;}catch(e){console.warn('Não foi possível carregar configuração do formulário.',e)}}
 async function carregarPaisesCentraisMeuEvento(){try{const r=await fetch(API+'/paises-disponiveis');const j=await r.json().catch(()=>({}));if(r.ok&&Array.isArray(j.paises))PAISES_CENTRAIS_MEU_EVENTO=j.paises.filter(p=>p.habilitado!==false)}catch(e){console.warn('Não foi possível carregar países disponíveis.',e)}}
@@ -112,7 +121,7 @@ function render(){
   return;
  }
  if(!modoEdicao){
-  document.getElementById('conteudo').innerHTML=`${preview(ev)}<section class="card" aria-labelledby="acoesEventoTitulo"><h2 id="acoesEventoTitulo">Ações</h2>${editavel?'<button id="botaoEditar" type="button" onclick="iniciarEdicao()" aria-controls="conteudo">Editar</button>':'<p class="msg">Este evento não pode mais ser editado por esta página.</p>'}${exigePagamento(ev)?`<a class="button-link" href="pagamento.html?evento=${encodeURIComponent(ev.id)}">Pagar agora</a>`:''}</section>`;
+  document.getElementById('conteudo').innerHTML=`${preview(ev)}<section class="card" aria-labelledby="acoesEventoTitulo"><h2 id="acoesEventoTitulo">Ações</h2>${editavel?'<button id="botaoEditar" type="button" onclick="iniciarEdicao()" aria-controls="conteudo">Editar</button>':'<p class="msg">Este evento não pode mais ser editado por esta página.</p>'}${exigePagamento(ev)?(mensagemAgendaAntesDePagar(ev)?`<p>${mensagemAgendaAntesDePagar(ev)}</p>`:`<a class="button-link" href="pagamento.html?evento=${encodeURIComponent(ev.id)}">Pagar agora</a>`):''}</section>`;
   return;
  }
  const titulo=ev.titulo_original||ev.titulo_publicado||'';
