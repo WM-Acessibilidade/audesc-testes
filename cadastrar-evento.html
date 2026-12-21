@@ -726,15 +726,27 @@ document.getElementById('eventoForm').onsubmit=async(e)=>{
   if(imagemEventoArquivo&&j.evento?.id) await enviarImagemEventoCadastro(j.evento.id);
   const status = document.getElementById('status');
   status.className = 'status success';
-  status.innerHTML = j.pagamento_manual === true
-    ? 'Recebemos sua solicitação de cadastro de evento. A equipe Audesc entrará em contato pelo e-mail informado o mais breve possível. Enquanto isso, você pode acompanhar o status do seu evento na página <a href="meus-eventos.html">Meus Eventos</a>.'
-    : 'Evento recebido. Você pode continuar cadastrando eventos. Assim que terminar, acesse <a href="meus-eventos.html">Meus Eventos</a> para efetuar o pagamento.';
+  status.innerHTML = mensagemConfirmacaoCadastro(j);
   form.reset();imagemEventoArquivo=null;document.getElementById('imagemPreviewBox')?.classList.add('hidden');document.getElementById('removerImagemSelecionada')?.classList.add('hidden');atualizarOpcoesServico();atualizarLocalizacao();atualizarModalidade();aplicarLimitesTextoFormulario();
   status.focus();
  }catch(err){setStatus('status','Erro: '+(err.message||'não foi possível enviar.'),'error')}
  finally{btn.disabled=false}
 };
 
+
+function mensagemConfirmacaoCadastro(resposta){
+ const evento=resposta?.evento;
+ const meusEventos='<a href="meus-eventos.html">Meus Eventos</a>';
+ if(evento?.status_pagamento==='dispensado'){
+  const faltaCuradoria=evento.tipo_evento==='publico' && evento.status_publicacao==='pendente';
+  const proximoPasso=faltaCuradoria ? ' A publicação está aguardando curadoria.' : '';
+  return 'Evento recebido.'+proximoPasso+' Não há pagamento a fazer. Acompanhe em '+meusEventos+'.';
+ }
+ if(resposta?.pagamento_manual===true){
+  return 'Recebemos sua solicitação de cadastro de evento. A equipe Audesc entrará em contato pelo e-mail informado o mais breve possível. Enquanto isso, você pode acompanhar o status do seu evento na página '+meusEventos+'.';
+ }
+ return 'Evento recebido. Você pode continuar cadastrando eventos. Assim que terminar, acesse '+meusEventos+' para efetuar o pagamento.';
+}
 
 function aplicarRegrasServicoNoPayload(data){
  const campos = typeof CAMPOS_FORMULARIO !== 'undefined' ? CAMPOS_FORMULARIO : ['tipo_evento','divulgar_acesso_ouvintes','duracao_horas','max_ouvintes'];
