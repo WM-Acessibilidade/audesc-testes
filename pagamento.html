@@ -103,7 +103,7 @@ async function aplicarCupom(){
  try{
   await calcularPagamento(cupom);
   renderEvento(eventoAtual);
-  setMsg(cupom?'Cupom aplicado com sucesso.':'Cupom removido.', 'success');
+  setMsg(mensagemCobrancaSemAcao(eventoAtual,calculoAtual)||(cupom?'Cupom aplicado com sucesso.':'Cupom removido.'), 'success');
  }catch(e){
   setMsg('Cupom inválido: '+(AudescErros.mensagem(e, 'não foi possível aplicar.')),'error');
  }
@@ -141,7 +141,17 @@ async function acompanharConfirmacaoPagamento(){
  setMsg('Pagamento realizado, mas a confirmação ainda está sendo processada. Aguarde alguns instantes ou volte para Meus Eventos.', '');
 }
 
-async function carregar(){const id=new URLSearchParams(location.search).get('evento');if(!id){setMsg('Evento não informado.','error');return}const {data}=await sb.auth.getSession();const session=data?.session;if(!session||sessionAgeMinutes(session)>SESSION_MAX_MINUTES){await sb.auth.signOut();setMsg('Por segurança, acesse novamente a página Meus Eventos e solicite um novo link de validação.','error');return}try{const r=await fetch(API+'/meus-eventos/'+encodeURIComponent(id),{headers:{'Authorization':'Bearer '+session.access_token}});const data=await r.json();if(!r.ok)throw AudescErros.resposta(new Error(data.error||'Erro ao carregar evento.'), data, r.status);eventoAtual=data.evento;if(!pagamentoBloqueadoPorAgenda(eventoAtual)){await calcularPagamento();}renderEvento(eventoAtual);setMsg(pagamentoBloqueadoPorAgenda(eventoAtual)?mensagemAgenda(eventoAtual):(window.AudescCobrancaPagamento.manual(calculoAtual)?'Confira abaixo as informações de cobrança deste evento.':'Confira os dados do evento e prossiga para o pagamento.'),'');const tx=new URLSearchParams(location.search).get('_ptxn');if(tx&&!window.AudescCobrancaPagamento.manual(calculoAtual)&&!pagamentoBloqueadoPorAgenda(eventoAtual)){setMsg('Abrindo checkout do Paddle...','');await abrirCheckoutPaddle(tx);history.replaceState({},document.title,'pagamento.html?evento='+encodeURIComponent(id))}}catch(e){setMsg('Erro: '+(AudescErros.mensagem(e, 'não foi possível carregar o evento.')),'error')}}
+function mensagemCobrancaSemAcao(ev,calculo){
+ const estado=calculo?.estado_cobranca ?? ev?.estado_cobranca;
+ if(estado==='valor_nao_confirmado') return 'Valor ainda não confirmado.';
+ if(estado==='sem_cobranca'){
+   if(calculo?.cupom_codigo && ev?.estado_cobranca!=='sem_cobranca') return 'O cupom reduz o valor a zero. Não há pagamento a fazer. Fale com a equipe do Audesc para revisar a liberação.';
+   return 'Não há pagamento a fazer. O evento aguarda liberação pela equipe do Audesc.';
+ }
+ if(ev?.status_pagamento==='dispensado') return 'Não há pagamento a fazer.';
+ return '';
+}
+async function carregar(){const id=new URLSearchParams(location.search).get('evento');if(!id){setMsg('Evento não informado.','error');return}const {data}=await sb.auth.getSession();const session=data?.session;if(!session||sessionAgeMinutes(session)>SESSION_MAX_MINUTES){await sb.auth.signOut();setMsg('Por segurança, acesse novamente a página Meus Eventos e solicite um novo link de validação.','error');return}try{const r=await fetch(API+'/meus-eventos/'+encodeURIComponent(id),{headers:{'Authorization':'Bearer '+session.access_token}});const data=await r.json();if(!r.ok)throw AudescErros.resposta(new Error(data.error||'Erro ao carregar evento.'), data, r.status);eventoAtual=data.evento;if(!pagamentoBloqueadoPorAgenda(eventoAtual)&&!mensagemCobrancaSemAcao(eventoAtual)){await calcularPagamento();}renderEvento(eventoAtual);setMsg(pagamentoBloqueadoPorAgenda(eventoAtual)?mensagemAgenda(eventoAtual):(mensagemCobrancaSemAcao(eventoAtual,calculoAtual)|| (window.AudescCobrancaPagamento.manual(calculoAtual)?'Confira abaixo as informações de cobrança deste evento.':'Confira os dados do evento e prossiga para o pagamento.')),'');const tx=new URLSearchParams(location.search).get('_ptxn');if(tx&&!mensagemCobrancaSemAcao(eventoAtual,calculoAtual)&&!window.AudescCobrancaPagamento.manual(calculoAtual)&&!pagamentoBloqueadoPorAgenda(eventoAtual)){setMsg('Abrindo checkout do Paddle...','');await abrirCheckoutPaddle(tx);history.replaceState({},document.title,'pagamento.html?evento='+encodeURIComponent(id))}}catch(e){setMsg('Erro: '+(AudescErros.mensagem(e, 'não foi possível carregar o evento.')),'error')}}
 function rotuloUnidadePagamento(ev){
  const locais=window.AUDESC_UNIDADES_ADMINISTRATIVAS||{};
  return locais[ev.pais]?.rotulo || 'Unidade administrativa';
@@ -160,6 +170,7 @@ function localizacaoResumoPagamento(ev){
 function renderEvento(ev){
  const pago=ev.status_pagamento==='pago';
  const agendaBloqueada=pagamentoBloqueadoPorAgenda(ev);
+ const mensagemSemCobranca=mensagemCobrancaSemAcao(ev,calculoAtual);
  const pagamentoIndisponivel=!!calculoAtual && (calculoAtual.pagamentos_ativos===false || calculoAtual.plataforma_disponivel===false);
  const cobrancaManual=window.AudescCobrancaPagamento.manual(calculoAtual);
  const usaTransmissao=usaTransmissaoPagamento(ev);
@@ -184,7 +195,7 @@ function renderEvento(ev){
   <p><strong>País:</strong> ${t(ev.pais)}</p>
   <p><strong>Unidade administrativa:</strong> ${t(ev.uf)}</p>
   ${usaTransmissao?`<p><strong>Sala:</strong> ${t(ev.sala_codigo)}</p><p><strong>Senha do transmissor:</strong> ${t(ev.senha_transmissor)}</p>`:''}
-  ${!cobrancaManual?`<p><strong>Gateway de pagamento:</strong> ${gatewayPagamento()==='asaas'?'Asaas Sandbox':gatewayPagamento()==='mercadopago'?'Mercado Pago':'Paddle'}</p>`:''}
+  ${!mensagemSemCobranca&&!cobrancaManual?`<p><strong>Gateway de pagamento:</strong> ${gatewayPagamento()==='asaas'?'Asaas Sandbox':gatewayPagamento()==='mercadopago'?'Mercado Pago':'Paddle'}</p>`:''}
   ${calculoAtual&&!cobrancaManual?`
   ${resumoPacote}
   ${detalhesValores}
@@ -196,7 +207,7 @@ function renderEvento(ev){
   <div class="msg">
    <p><strong>${mensagemAgenda(ev)}</strong></p>
    <p>O pagamento ficará disponível somente após confirmação da agenda profissional pela administração do Audesc.</p>
-  </div>`:(pagamentoIndisponivel?(calculoAtual.pagamentos_ativos===false?window.AudescCobrancaPagamento.aviso(calculoAtual):`<div class="msg error"><p><strong>Pagamento indisponível para este país.</strong></p><p>A administração precisa ativar uma plataforma e uma moeda compatíveis.</p></div>`):`
+  </div>`:(mensagemSemCobranca?`<p>${mensagemSemCobranca}</p>`:pagamentoIndisponivel?(calculoAtual.pagamentos_ativos===false?window.AudescCobrancaPagamento.aviso(calculoAtual):`<div class="msg error"><p><strong>Pagamento indisponível para este país.</strong></p><p>A administração precisa ativar uma plataforma e uma moeda compatíveis.</p></div>`):`
   <div class="msg">
    <label for="cupomInput"><strong>Código promocional</strong></label><br>
    <input id="cupomInput" type="text" value="${calculoAtual?.cupom_codigo||''}" placeholder="Digite o cupom, se houver">
@@ -224,6 +235,8 @@ async function pagar(){
  const asaasBillingType=document.getElementById('asaasBillingType')?.value||'';
  const cupomAtual=(document.getElementById('cupomInput')?.value||calculoAtual?.cupom_codigo||'').trim();
  try{ await calcularPagamento(cupomAtual); }catch(e){ setMsg('Cupom inválido: '+(AudescErros.mensagem(e, 'não foi possível aplicar.')),'error'); return; }
+ const semCobranca=mensagemCobrancaSemAcao(eventoAtual,calculoAtual);
+ if(semCobranca){renderEvento(eventoAtual);setMsg(semCobranca,'');return;}
  if(window.AudescCobrancaPagamento.manual(calculoAtual)){renderEvento(eventoAtual);setMsg('Confira abaixo as informações de cobrança deste evento.','');return;}
  const gateway = gatewayPagamento();
  if(gateway==='asaas'){

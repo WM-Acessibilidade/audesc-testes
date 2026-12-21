@@ -97,6 +97,11 @@ function nomeServicoEvento(ev){
   ? nome + ' (gratuita)'
   : nome;
 }
+function mensagemCobrancaSemAcao(ev){
+ if(ev?.estado_cobranca==='valor_nao_confirmado') return 'Valor ainda não confirmado.';
+ if(ev?.estado_cobranca==='sem_cobranca') return 'Não há pagamento a fazer. O evento aguarda liberação pela equipe do Audesc.';
+ return '';
+}
 function exigePagamento(ev){
  return ev && ev.status_pagamento !== 'pago' && ev.status_pagamento !== 'dispensado';
 }
@@ -292,7 +297,7 @@ function renderEventos(eventos){
    ${ev.local_evento?`<p><strong>Local:</strong> ${t(ev.local_evento)}</p>`:''}
    ${ev.sala_codigo?`<p><strong>Sala:</strong> ${t(ev.sala_codigo)}</p>`:''}
    ${ev.senha_transmissor?`<p><strong>Senha do transmissor:</strong> ${t(ev.senha_transmissor)}</p>`:''}
-   ${exigePagamento(ev)
+   ${mensagemCobrancaSemAcao(ev) ? `<p>${mensagemCobrancaSemAcao(ev)}</p>` : exigePagamento(ev)
      ? (mensagemAgendaAntesDePagar(ev) ? `<p>${mensagemAgendaAntesDePagar(ev)}</p>` : `<p><a href="pagamento.html?evento=${ev.id}"><button type="button">Pagar agora</button></a></p>`)
      : ''
    }

@@ -80,6 +80,11 @@ function nomeServicoEvento(ev){
 function servicoComTransmissao(servico){return !!(window.AUDESC_CONFIG?.servicos.usaTransmissaoSelecao(servico) ?? (servico==='audesc_transmissao'||servico==='audesc_com_audiodescritor'))}
 function servicoSomenteDivulgacao(servico){return !!(window.AUDESC_CONFIG?.servicos.temDivulgacao(servico) ?? (servico==='divulgacao_gratuita'))}
 function servicoSomenteProfissional(servico){return !!(window.AUDESC_CONFIG?.servicos.temProfissional(servico) ?? (servico==='somente_audiodescritor'||servico==='somente_consultor'))}
+function mensagemCobrancaSemAcao(ev){
+ if(ev?.estado_cobranca==='valor_nao_confirmado') return 'Valor ainda não confirmado.';
+ if(ev?.estado_cobranca==='sem_cobranca') return 'Não há pagamento a fazer. O evento aguarda liberação pela equipe do Audesc.';
+ return '';
+}
 function exigePagamento(ev){return ev&&ev.status_pagamento!=='pago'&&ev.status_pagamento!=='dispensado'}
 function mensagemAgendaAntesDePagar(ev){
  const servicos=Array.isArray(ev?.servicos_solicitados)&&ev.servicos_solicitados.length
@@ -122,7 +127,7 @@ function render(){
   return;
  }
  if(!modoEdicao){
-  document.getElementById('conteudo').innerHTML=`${preview(ev)}<section class="card" aria-labelledby="acoesEventoTitulo"><h2 id="acoesEventoTitulo">Ações</h2>${editavel?'<button id="botaoEditar" type="button" onclick="iniciarEdicao()" aria-controls="conteudo">Editar</button>':'<p class="msg">Este evento não pode mais ser editado por esta página.</p>'}${exigePagamento(ev)?(mensagemAgendaAntesDePagar(ev)?`<p>${mensagemAgendaAntesDePagar(ev)}</p>`:`<a class="button-link" href="pagamento.html?evento=${encodeURIComponent(ev.id)}">Pagar agora</a>`):''}</section>`;
+  document.getElementById('conteudo').innerHTML=`${preview(ev)}<section class="card" aria-labelledby="acoesEventoTitulo"><h2 id="acoesEventoTitulo">Ações</h2>${editavel?'<button id="botaoEditar" type="button" onclick="iniciarEdicao()" aria-controls="conteudo">Editar</button>':'<p class="msg">Este evento não pode mais ser editado por esta página.</p>'}${mensagemCobrancaSemAcao(ev)?`<p>${mensagemCobrancaSemAcao(ev)}</p>`:exigePagamento(ev)?(mensagemAgendaAntesDePagar(ev)?`<p>${mensagemAgendaAntesDePagar(ev)}</p>`:`<a class="button-link" href="pagamento.html?evento=${encodeURIComponent(ev.id)}">Pagar agora</a>`):''}</section>`;
   return;
  }
  const titulo=ev.titulo_original||ev.titulo_publicado||'';

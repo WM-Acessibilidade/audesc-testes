@@ -372,10 +372,12 @@ async function carregarValorAgenda(card,id){
   st.className='status agendaAdminStatus';
   try{
     const data=await api('/admin/eventos/'+id+'/valor-agenda');
-    sugerido.value=Number(data.valor_sugerido_agenda || 0).toFixed(2);
-    if(!final.value) final.value=Number(data.valor_final_agenda || data.valor_sugerido_agenda || 0).toFixed(2);
+    const valorSugerido=data.valor_sugerido_agenda;
+    sugerido.value=valorSugerido==null?'':Number(valorSugerido).toFixed(2);
+    const valorFinal=data.valor_final_agenda ?? valorSugerido;
+    if(!final.value && valorFinal!=null) final.value=Number(valorFinal).toFixed(2);
     const moeda=data.moeda || 'BRL';
-    st.textContent='Valor sugerido: '+formatarMoedaAdmin(data.valor_sugerido_agenda,moeda)+'. Edite o valor final, se necessário, antes de confirmar a agenda.';
+    st.textContent=valorSugerido==null?'Valor ainda não confirmado. Informe o valor final para confirmar a agenda.':'Valor sugerido: '+formatarMoedaAdmin(valorSugerido,moeda)+'. Edite o valor final, se necessário, antes de confirmar a agenda.';
     st.className='status agendaAdminStatus success';
   }catch(e){
     st.textContent='Erro ao calcular valor sugerido: '+AudescErros.mensagem(e);

@@ -738,6 +738,8 @@ document.getElementById('eventoForm').onsubmit=async(e)=>{
 function mensagemConfirmacaoCadastro(resposta){
  const evento=resposta?.evento;
  const meusEventos='<a href="meus-eventos.html">Meus Eventos</a>';
+ if(evento?.estado_cobranca==='sem_cobranca') return 'Evento recebido. Não há pagamento a fazer. A liberação será feita pela equipe do Audesc. Acompanhe em '+meusEventos+'.';
+ if(evento?.estado_cobranca==='valor_nao_confirmado') return 'Evento recebido. O valor ainda não foi confirmado. Acompanhe em '+meusEventos+'.';
  if(evento?.status_pagamento==='dispensado'){
   const faltaCuradoria=evento.tipo_evento==='publico' && evento.status_publicacao==='pendente';
   const proximoPasso=faltaCuradoria ? ' A publicação está aguardando curadoria.' : '';
