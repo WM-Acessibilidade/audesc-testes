@@ -100,6 +100,16 @@ function exigePagamento(ev){
  return ev && ev.status_pagamento !== 'pago' && ev.status_pagamento !== 'dispensado';
 }
 
+function mensagemAgendaAntesDePagar(ev){
+ const servicos=Array.isArray(ev?.servicos_solicitados)&&ev.servicos_solicitados.length
+  ? ev.servicos_solicitados : [ev?.tipo_servico];
+ const depende=window.AUDESC_SERVICOS?.requerAgendaSelecao(servicos)
+  || servicos.some(s=>['somente_audiodescritor','somente_consultor','audesc_com_audiodescritor'].includes(s));
+ const agenda=String(ev?.status_agenda||'pendente').trim();
+ if(!depende||agenda==='disponivel') return '';
+ return agenda==='indisponivel'?'Agenda indisponível':'Aguardando agenda';
+}
+
 function setMsg(id,msg,cls){
  const el=document.getElementById(id);
  if(!el) return;
@@ -282,7 +292,7 @@ function renderEventos(eventos){
    ${ev.sala_codigo?`<p><strong>Sala:</strong> ${t(ev.sala_codigo)}</p>`:''}
    ${ev.senha_transmissor?`<p><strong>Senha do transmissor:</strong> ${t(ev.senha_transmissor)}</p>`:''}
    ${exigePagamento(ev)
-     ? `<p><a href="pagamento.html?evento=${ev.id}"><button type="button">Pagar agora</button></a></p>`
+     ? (mensagemAgendaAntesDePagar(ev) ? `<p>${mensagemAgendaAntesDePagar(ev)}</p>` : `<p><a href="pagamento.html?evento=${ev.id}"><button type="button">Pagar agora</button></a></p>`)
      : ''
    }
    ${ev.status_operacao !== 'liberado'
