@@ -16,7 +16,7 @@ button{padding:12px 16px;font-size:1rem;cursor:pointer;border-radius:8px;border:
 <body><aside aria-label="Ambiente de testes" style="padding:12px;background:#fff3b0;color:#111;border:2px solid #333;font:1rem system-ui"><strong>AUDESC — AMBIENTE DE TESTES.</strong> Use somente dados fictícios e a senha exclusiva de testes. Pagamentos, e-mails e transmissão ao vivo ainda não estão habilitados.</aside>
 <h1>Pagamento do evento</h1>
 <p><a href="meus-eventos.html">Voltar para Meus Eventos</a></p>
-<div id="status" class="msg">Carregando dados do evento...</div>
+<div id="status" role="status" aria-live="polite" class="msg">Carregando dados do evento...</div>
 <div id="conteudo"></div>
 <script src="data/servicos.js"></script>
 <script src="data/cobranca-pagamento.js"></script>
@@ -202,6 +202,7 @@ function renderEvento(ev){
    <br>
    <button type="button" onclick="aplicarCupom()">Aplicar cupom</button>
    <button type="button" onclick="pagar()">Pagar agora</button>
+   ${calculoAtual?.moeda==='BRL' && Number(calculoAtual.valor_final)>0 ? '<button type="button" onclick="pagar(this)">Simular Pix ou cartão no Asaas Sandbox (sem cobrança real)</button>':''}
   </div>`))}
  </section>`;
 
@@ -209,7 +210,7 @@ function renderEvento(ev){
    pagamentoIniciado=false;
  }
 }
-async function pagar(){
+async function pagar(simular=null){
  const {data}=await sb.auth.getSession();
  const session=data?.session;
  if(!session||sessionAgeMinutes(session)>SESSION_MAX_MINUTES){
@@ -222,6 +223,22 @@ async function pagar(){
  const cupomAtual=(document.getElementById('cupomInput')?.value||calculoAtual?.cupom_codigo||'').trim();
  try{ await calcularPagamento(cupomAtual); }catch(e){ setMsg('Cupom inválido: '+(e.message||'não foi possível aplicar.'),'error'); return; }
  if(window.AudescCobrancaPagamento.manual(calculoAtual)){renderEvento(eventoAtual);setMsg('Confira abaixo as informações de cobrança deste evento.','');return;}
+ if(simular){
+  if(simular.disabled)return;
+  simular.disabled=true;
+  setMsg('Preparando simulação no Asaas Sandbox. Use apenas dados fictícios.','');
+  try{
+   const r=await fetch(API+'/pagamentos/asaas/checkout',{method:'POST',
+    headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token},
+    body:JSON.stringify({evento_id:eventoAtual.id,cupom:cupomAtual})});
+   const result=await r.json();
+   if(!r.ok)throw Error(result.error||'Falha ao iniciar a simulação.');
+   const url=new URL(result.checkout_url);
+   if(url.origin!=='https://sandbox.asaas.com')throw Error('Destino de teste inválido.');
+   location.assign(url.href);
+  }catch(e){simular.disabled=false;setMsg(e.message,'error');}
+  return;
+ }
  const gateway = gatewayPagamento();
 
  if(gateway === 'mercadopago'){
