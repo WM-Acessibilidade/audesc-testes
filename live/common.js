@@ -26,13 +26,22 @@
       window.setTimeout(() => { announcement.textContent = text; }, 20);
     }
   }
+  function formatarDuracaoMinutos(valor){
+    const n=Number(valor);
+    if(!Number.isFinite(n)||n<0)return 'tempo indisponível';
+    const total=Math.ceil(n),horas=Math.floor(total/60),minutos=total%60;
+    return [horas?horas+(horas===1?' hora':' horas'):'',minutos||!horas?minutos+(minutos===1?' minuto':' minutos'):''].filter(Boolean).join(' e ');
+  }
+  function mensagemAguardandoJanela(j){const n=Number(j?.minutos_ate_liberacao);return j?.minutos_ate_liberacao!=null&&Number.isFinite(n)&&n>=0?'A transmissão será liberada em aproximadamente '+formatarDuracaoMinutos(n)+'.':j?.mensagem||'Transmissão ainda não liberada.';}
+  function setActionStatus(id,text,tone){const anuncio=document.getElementById('actionAnnouncement');if(!anuncio){setStatus(id,text,tone);return;}setPassiveStatus(id,text,tone);anuncio.textContent='';window.setTimeout(()=>{anuncio.textContent=text;},20);}
   function setPassiveStatus(id, text, tone) {
     const el = document.getElementById(id);
     if (!el) return;
     el.removeAttribute('role');
-    el.removeAttribute('aria-live');
+    el.setAttribute('aria-live','off');
     el.removeAttribute('aria-atomic');
-    el.textContent = text;
+    const no=el.firstChild;
+    if(no?.nodeType===3&&el.childNodes.length===1){if(no.data!==text)no.data=text;}else if(el.textContent!==text){el.textContent=text;}
     el.className = 'status passive-status' + (tone ? ' ' + tone : '');
   }
   function readValue(id) {
@@ -134,7 +143,7 @@
     });
   }
   window.AudescLiveCommon = {
-    livekitUrl, tokenEndpoint, setText, setStatus, setPassiveStatus, readValue, writeValue,
+    livekitUrl, tokenEndpoint, setText, setStatus, setPassiveStatus, setActionStatus, formatarDuracaoMinutos, mensagemAguardandoJanela, readValue, writeValue,
     normalizarSala, gerarSalaAutomatica, obterSalaDaUrl, obterSenhaDaUrl, montarLinkReceptor,
     copiarTexto, pedirToken, carregarLiveKit, criarRoom, saveState, loadState,
     clearState, switchStep, encodePayload, decodePayload, attachBeforeUnload
