@@ -27,16 +27,20 @@ function configurarVoltar(){
 }
 function wa(t,u){window.open('https://api.whatsapp.com/send?text='+encodeURIComponent(t+' '+u),'_blank')}function fb(u){window.open('https://www.facebook.com/sharer/sharer.php?u='+encodeURIComponent(u),'_blank')}function tw(t,u){window.open('https://twitter.com/intent/tweet?text='+encodeURIComponent(t)+'&url='+encodeURIComponent(u),'_blank')}function li(u){window.open('https://www.linkedin.com/sharing/share-offsite/?url='+encodeURIComponent(u),'_blank')}async function copy(u){try{await navigator.clipboard.writeText(u);alert('Link copiado.')}catch(e){prompt('Copie o link:',u)}}
 function mapaUrl(e){
- const coordenada=(valor,min,max)=>{
-  if(valor===null||valor===undefined||(typeof valor!=='number'&&typeof valor!=='string')||String(valor).trim()==='')return null;
-  const numero=Number(valor);
-  return Number.isFinite(numero)&&numero>=min&&numero<=max?numero:null;
- };
+ const texto=v=>String(v??'').trim();
+ const normalizar=v=>texto(v).toLocaleLowerCase().replace(/\s+/g,' ');
+ const local=texto(e.local_evento),nome=texto(e.local_nome),endereco=texto(e.local_endereco);
+ const completo=[...new Set([nome,endereco].filter(Boolean))].join(' — ');
+ // A edição manual pode deixar dados de um local anteriormente selecionado.
+ const dadosCoerentes=!local||!completo||[nome,endereco,completo].filter(Boolean).some(v=>normalizar(v)===normalizar(local));
+ const pid=dadosCoerentes?texto(e.google_place_id):'';
+ const contexto=[e.cidade,e.uf,e.pais].map(texto).filter(Boolean);
+ const destino=dadosCoerentes&&completo?(endereco?completo:[...new Set([completo,...contexto])].join(', ')):(local?[...new Set([local,...contexto])].join(', '):'');
+ const coordenada=(v,min,max)=>{if(v==null||(typeof v!=='number'&&typeof v!=='string')||texto(v)==='')return null;const n=Number(v);return Number.isFinite(n)&&n>=min&&n<=max?n:null;};
  const lat=coordenada(e.latitude,-90,90),lon=coordenada(e.longitude,-180,180);
- if(lat!==null&&lon!==null)return 'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(lat+','+lon);
- const local=String(e.local_evento||'').trim();
- if(local)return 'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent([local,e.uf,e.pais].filter(Boolean).join(', '));
- return '';
+ const query=destino||(lat!==null&&lon!==null&&!(lat===0&&lon===0)?lat+','+lon:'');
+ if(!query)return '';
+ return 'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(query)+(pid?'&query_place_id='+encodeURIComponent(pid):'');
 }
 function linkLine(label,url){return url?`<p><a class="button-link" href="${esc(url)}">${label}</a></p>`:''}
 function alternarDescricaoImagem(){const box=document.getElementById('descricaoImagemEvento'),btn=document.getElementById('toggleDescricaoImagem');if(!box||!btn)return;const mostrar=box.hidden;box.hidden=!mostrar;btn.textContent=mostrar?'Ocultar descrição da imagem':'Ver descrição da imagem';btn.setAttribute('aria-expanded',mostrar?'true':'false')}
