@@ -319,7 +319,7 @@
 
 <script src="/data/mensagens-erros.js?v=1"></script>
 <script src="livekit-config.js"></script>
-<script src="common.js"></script>
+<script src="common.js?v=duracao-20261222"></script>
 <script src="traducao-piloto.js?v=2&erros=1"></script>
 <script>
 (function() {
@@ -1258,11 +1258,11 @@
       return;
     }
     if(j.antes_da_liberacao){
-      C.setPassiveStatus('transmissionTimeStatus', j.mensagem || 'Transmissão ainda não liberada.', 'warning');
+      C.setPassiveStatus('transmissionTimeStatus', C.mensagemAguardandoJanela(j), 'warning');
       return;
     }
     const mins = Number(j.minutos_restantes || 0);
-    C.setPassiveStatus('transmissionTimeStatus', 'Restam ' + mins + ' minuto(s) para o encerramento da transmissão.', mins <= 5 ? 'warning' : 'success');
+    C.setPassiveStatus('transmissionTimeStatus', 'Tempo restante para o encerramento da transmissão: ' + C.formatarDuracaoMinutos(mins) + '.', mins <= 5 ? 'warning' : 'success');
   }
 
   async function validarJanelaTransmissaoAntesDeEntrar(){
@@ -1270,7 +1270,7 @@
     if(!j) return;
     atualizarStatusJanelaTransmissao(j);
     if(j.configurado && !j.permitido_entrar){
-      throw new Error(j.mensagem || 'A transmissão não está liberada neste horário.');
+      const erro=new Error(j.antes_da_liberacao?C.mensagemAguardandoJanela(j):(j.mensagem||'A transmissão não está liberada neste horário.'));erro.aguardandoJanela=!!j.antes_da_liberacao;throw erro;
     }
   }
 
@@ -1493,6 +1493,7 @@
       roomCode = existingRoom;
       await setupRoomConnection(false);
     } catch (error) {
+      if(error?.aguardandoJanela){C.setActionStatus('transmitterStatus',error.message,'warning');C.setPassiveStatus('diagnosticBox',error.message,'warning');return;}
       C.setStatus('transmitterStatus', 'Status: erro ao iniciar. ' + (AudescErros.mensagem(error, 'Falha desconhecida.')), 'warning');
       C.setStatus('diagnosticBox', '' + (AudescErros.mensagem(error, 'Falha desconhecida.')), 'warning');
     }
@@ -1514,6 +1515,7 @@
       C.writeValue('eventPassword', eventPassword);
       await setupRoomConnection(true);
     } catch (error) {
+      if(error?.aguardandoJanela){C.setActionStatus('transmitterStatus',error.message,'warning');C.setPassiveStatus('diagnosticBox',error.message,'warning');return;}
       C.setStatus('transmitterStatus', 'Status: erro ao retomar a última sala. ' + (AudescErros.mensagem(error, 'Falha desconhecida.')), 'warning');
       C.setStatus('diagnosticBox', '' + (AudescErros.mensagem(error, 'Falha desconhecida.')), 'warning');
     }
