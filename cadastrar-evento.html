@@ -291,7 +291,7 @@ function criarOpcao(valor, texto){
  return opt;
 }
 
-function atualizarLocalizacao(){
+function atualizarLocalizacao(aplicarRegras=true){
  const pais = paisSelect.value;
  const dados = unidadesAdministrativas[pais];
  const label = document.getElementById('ufLabel');
@@ -317,20 +317,17 @@ function atualizarLocalizacao(){
  if(paisOutroBox) paisOutroBox.classList.toggle('hidden',!outro);
  if(paisOutroInput){paisOutroInput.required=outro;if(!outro)paisOutroInput.value='';}
  if(outro){ufSelect.value='';ufSelect.disabled=true;}
- atualizarOpcoesServico();
- aplicarCamposFormulario();
- ajustarVisibilidade();
- aplicarLimitesTextoFormulario();
+ if(aplicarRegras!==false) aplicarConfiguracaoFormulario();
 }
 paisSelect.addEventListener('change',atualizarLocalizacao);
-const paisesCarregadosCadastro=carregarPaisesCentraisCadastro().then(()=>{const unidade=ufSelect.value;atualizarLocalizacao();if([...ufSelect.options].some(o=>o.value===unidade))ufSelect.value=unidade;});
+const paisesCarregadosCadastro=carregarPaisesCentraisCadastro().then(()=>{const unidade=ufSelect.value;atualizarLocalizacao(false);if([...ufSelect.options].some(o=>o.value===unidade))ufSelect.value=unidade;aplicarConfiguracaoFormulario();});
 
 
 function setLocalizacaoStatus(msg, cls){const el=document.getElementById('localizacaoStatus'); if(!el)return; el.textContent=msg; el.className='status'+(cls?' '+cls:'');}
 function ajustarPaisUfPorCodigo(paisCodigo, ufCodigo, ufNome){
  const pais=(window.AUDESC_CONFIG?.localizacao.getPaises()||[]).find(p=>String(p.codigo).toLowerCase()===String(paisCodigo||'').toLowerCase())?.nome;
  if(!pais||![...paisSelect.options].some(o=>o.value===pais))return {pais:'',unidade:''};
- paisSelect.value=pais;atualizarLocalizacao();
+ paisSelect.value=pais;atualizarLocalizacao(false);
  if(ufSelect&&!ufSelect.disabled){
   const codigo=String(ufCodigo||'').toUpperCase(),curto=codigo.split('-').pop();
   const nome=normalizarLocalComparacao(ufNome||'');
@@ -342,6 +339,7 @@ function ajustarPaisUfPorCodigo(paisCodigo, ufCodigo, ufNome){
   });
   if(opcao)ufSelect.value=opcao.value;
  }
+ aplicarConfiguracaoFormulario();
  return {pais:paisSelect.value,unidade:ufSelect.value};
 }
 let localizacaoAlteradaPeloUsuarioCadastro=false;
@@ -480,8 +478,9 @@ async function confirmarAtualizacaoRegiaoCadastro(item,ctx){
 }
 function aplicarRegiaoCadastro(item){
  localizacaoAlteradaPeloUsuarioCadastro=true;
- const paisSel=document.getElementById('pais');if(item.pais_nome&&paisSel){const op=[...paisSel.options].find(o=>normalizarLocalComparacao(o.value)===normalizarLocalComparacao(item.pais_nome)||normalizarLocalComparacao(o.textContent)===normalizarLocalComparacao(item.pais_nome));if(op){paisSel.value=op.value;atualizarLocalizacao();}}
+ const paisSel=document.getElementById('pais');if(item.pais_nome&&paisSel){const op=[...paisSel.options].find(o=>normalizarLocalComparacao(o.value)===normalizarLocalComparacao(item.pais_nome)||normalizarLocalComparacao(o.textContent)===normalizarLocalComparacao(item.pais_nome));if(op){paisSel.value=op.value;atualizarLocalizacao(false);}}
  const ufSel=document.getElementById('uf');if(ufSel&&!ufSel.disabled){const op=[...ufSel.options].find(o=>String(o.value).toUpperCase()===String(item.unidade_codigo||'').toUpperCase()||normalizarLocalComparacao(o.textContent)===normalizarLocalComparacao(item.unidade_nome));if(op)ufSel.value=op.value;}
+ aplicarConfiguracaoFormulario();
  document.getElementById('local_pais_codigo').value=item.pais_codigo||'';document.getElementById('local_unidade_codigo').value=item.unidade_codigo||'';}
 function guardarLocalCadastro(item){CadastroSelecionado={place_id:item.place_id||item.id||'',nome:item.nome||'',endereco:item.endereco||'',pais_codigo:item.pais_codigo||'',unidade_codigo:item.unidade_codigo||'',cidade:item.cidade||''};}
 
@@ -907,6 +906,7 @@ function aplicarConfiguracaoFormulario(){
  aplicarCamposFormulario();
  atualizarModalidade();
  ajustarVisibilidade();
+ aplicarLimitesTextoFormulario();
 }
 const servicosSolicitadosOpcoes=document.getElementById('servicosSolicitadosOpcoes');
 function atualizarOpcoesServico(){
