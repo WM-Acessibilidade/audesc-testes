@@ -265,6 +265,7 @@ document.getElementById('sendLinkBtn').onclick=async()=>{
 
 const paisSelect=document.getElementById('pais'),ufSelect=document.getElementById('uf'),paisOutroBox=document.getElementById('paisOutroBox'),paisOutroInput=document.getElementById('pais_outro');
 let PAISES_CENTRAIS_CADASTRO=[];
+let catalogoDivulgacaoConcluido=false;
 async function carregarPaisesCentraisCadastro(){
  try{
   const r=await fetch(API_URL+'/paises-disponiveis');const j=await r.json().catch(()=>({}));
@@ -320,7 +321,7 @@ function atualizarLocalizacao(aplicarRegras=true){
  if(aplicarRegras!==false) aplicarConfiguracaoFormulario();
 }
 paisSelect.addEventListener('change',atualizarLocalizacao);
-const paisesCarregadosCadastro=carregarPaisesCentraisCadastro().then(()=>{const unidade=ufSelect.value;atualizarLocalizacao(false);if([...ufSelect.options].some(o=>o.value===unidade))ufSelect.value=unidade;aplicarConfiguracaoFormulario();});
+const paisesCarregadosCadastro=carregarPaisesCentraisCadastro().then(()=>{catalogoDivulgacaoConcluido=true;renderizarPaisesDivulgacao(paisesDivulgacaoSelecionados());atualizarModalidade();const unidade=ufSelect.value;atualizarLocalizacao(false);if([...ufSelect.options].some(o=>o.value===unidade))ufSelect.value=unidade;aplicarConfiguracaoFormulario();});
 
 
 function setLocalizacaoStatus(msg, cls){const el=document.getElementById('localizacaoStatus'); if(!el)return; el.textContent=msg; el.className='status'+(cls?' '+cls:'');}
@@ -634,8 +635,16 @@ const paisesDivulgacaoBox=document.getElementById('paisesDivulgacaoBox');
 const paisesDivulgacaoPainel=document.getElementById('paisesDivulgacaoPainel');
 const alternarPaisesDivulgacao=document.getElementById('alternarPaisesDivulgacao');
 function paisesDivulgacaoSelecionados(){return [...document.querySelectorAll('input[name="paises_divulgacao"]:checked')].map(i=>i.value);}
-function renderizarPaisesDivulgacao(selecionados=[]){const box=document.getElementById('paisesDivulgacaoOpcoes');if(!box)return;const set=new Set(selecionados);box.innerHTML=(window.AUDESC_MODALIDADES_EVENTO?.paisesDivulgacao()||[]).map(p=>`<label class="check"><input type="checkbox" name="paises_divulgacao" value="${p}" ${set.has(p)?'checked':''}> ${p}</label>`).join('');box.querySelectorAll('input').forEach(i=>i.addEventListener('change',atualizarRotuloPaises));atualizarRotuloPaises();}
-function atualizarRotuloPaises(){const n=paisesDivulgacaoSelecionados().length;if(alternarPaisesDivulgacao)alternarPaisesDivulgacao.textContent=n?`Países de divulgação (${n})`:'Países de divulgação';}
+function renderizarPaisesDivulgacao(selecionados=[]){
+ const box=document.getElementById('paisesDivulgacaoOpcoes');if(!box)return;
+ const set=new Set(selecionados);
+ const nomes=[...new Set(PAISES_CENTRAIS_CADASTRO.map(p=>String(p.nome||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pt-BR',{sensitivity:'base'}));
+ box.replaceChildren();
+ for(const p of nomes){const label=document.createElement('label');label.className='check';const input=document.createElement('input');input.type='checkbox';input.name='paises_divulgacao';input.value=p;input.checked=set.has(p);input.addEventListener('change',atualizarRotuloPaises);label.append(input,document.createTextNode(' '+p));box.appendChild(label);}
+ ['selecionarTodosPaises','limparPaises'].forEach(id=>{const el=document.getElementById(id);if(el)el.disabled=!nomes.length;});
+ atualizarRotuloPaises();
+}
+function atualizarRotuloPaises(){const n=paisesDivulgacaoSelecionados().length;if(!alternarPaisesDivulgacao)return;alternarPaisesDivulgacao.textContent=!catalogoDivulgacaoConcluido?'Países de divulgação (carregando)':!PAISES_CENTRAIS_CADASTRO.length?'Países de divulgação (indisponíveis — recarregue a página)':n?`Países de divulgação (${n})`:'Países de divulgação';}
 function atualizarModalidade(){
  const tem=!!window.AUDESC_MODALIDADES_EVENTO?.temTransmissao(modalidadeSelect?.value);
  const rotulo=abrangenciaBox?.querySelector('label[for="abrangencia_divulgacao"]');
@@ -695,6 +704,7 @@ document.getElementById('eventoForm').onsubmit=async(e)=>{
  const imagemCfg=camposConfigFormulario().imagem_evento||{visivel:true,obrigatorio:false};if(imagemCfg.visivel!==false&&imagemCfg.obrigatorio&&!imagemEventoArquivo){setStatus('status','Selecione a imagem do evento.','error');btn.disabled=false;return}if(imagemEventoArquivo&&!document.getElementById('imagem_evento_alt').value.trim()){setStatus('status','Informe o texto alternativo da imagem.','error');document.getElementById('imagem_evento_alt').focus();btn.disabled=false;return}const data=Object.fromEntries(new FormData(form).entries());
  const campoDataEvento=form.querySelector('#data_evento');
  if(campoDataEvento&&!campoDataEvento.disabled){if(!campoDataEvento.checkValidity()){setStatus('status','Preencha a data e o horário completos do evento.','error');campoDataEvento.focus();btn.disabled=false;return;}data.data_evento=campoDataEvento.value.trim();}
+ if(data.abrangencia_divulgacao==='internacional'&&!PAISES_CENTRAIS_CADASTRO.length){setStatus('status',catalogoDivulgacaoConcluido?'Não foi possível carregar os países habilitados. Recarregue a página antes de cadastrar.':'Aguarde o carregamento dos países de divulgação.','error');btn.disabled=false;return;}
  data.paises_divulgacao=paisesDivulgacaoSelecionados();
  if(window.AUDESC_MODALIDADES_EVENTO?.temTransmissao(data.modalidade_evento)&&!data.abrangencia_divulgacao){setStatus('status','Selecione a abrangência da divulgação.','error');btn.disabled=false;return;}
  if(data.abrangencia_divulgacao==='internacional'&&!data.paises_divulgacao.length){setStatus('status','Selecione pelo menos um país para a divulgação internacional.','error');btn.disabled=false;return;}
