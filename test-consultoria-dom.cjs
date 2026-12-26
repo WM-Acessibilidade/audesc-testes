@@ -8,7 +8,7 @@ function tela(papel,modo='publico',co=true){
  for(const tag of ['input','textarea','button','select']){const proto=Object.getPrototypeOf(document.createElement(tag));proto.focus=function(){focused=this;};}
  const sp=Object.getPrototypeOf(document.createElement('select'));sp.add=function(o){this.appendChild(o);};
  const estado={modo,versao:1,permitirAssumirNaQueda:true,exigirAceiteConsultor:false,pedido:null,audiodescritor:{nome:'Titular fictício',identity:'priv-tx',publicIdentity:'pub-tx'},consultor:co?{nome:'Pessoa <img src=x>',identity:'priv-co',publicIdentity:'audesc-consultor-ficticio'}:null};
- class Room{constructor(){rooms.push(this);this.handlers={};this.remoteParticipants=new Map();this.localParticipant={setMicrophoneEnabled:async enabled=>calls.push({token:this.token,mic:enabled}),publishData:async(data,opts)=>calls.push({message:new TextDecoder().decode(data),opts})};}on(k,fn){this.handlers[k]=fn;return this;}async connect(url,token){this.token=token;}async startAudio(){}async disconnect(){}}
+ class Room{constructor(){rooms.push(this);this.handlers={};this.remoteParticipants=new Map();this.localParticipant={setMicrophoneEnabled:async enabled=>calls.push({token:this.token,mic:enabled}),publishData:async(data,opts)=>calls.push({message:new TextDecoder().decode(data),opts})};}on(k,fn){this.handlers[k]=fn;return this;}async connect(url,token){this.token=token;}async startAudio(){calls.push({escuta:this.token});}async disconnect(){}}
  const storage=new Map();const store={getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)};
  const fetch=async(url,options)=>{const b=JSON.parse(options?.body||'{}');calls.push({url,body:b});if(url.endsWith('/consultoria/entrada'))return {ok:true,json:async()=>({sessao:'a'.repeat(64),sala:'sala-ficticia',evento:'Evento fictício',privateToken:'privada',publicToken:'publica',estado:structuredClone(estado)})};
   if(b.acao==='solicitar')estado.pedido={id:'pedido',tipo:b.tipo,de:papel,para:papel==='consultor'?'audiodescritor':'consultor'};
@@ -45,4 +45,8 @@ test('titular retorna em conversa pública sem aceite e depois encerra explicita
 });
 test('sem consultor não há rótulo nem campo vazio; autorização de queda é única e marcada',async()=>{
  const t=tela('audiodescritor','publico',false);await t.iniciar();assert.equal(t.el('consultorBadge').hidden,true);assert.equal(t.el('consultorBadge').textContent,'');assert.equal(t.el('consultoriaAutorizarQueda').checked,true);
+});
+
+test('Retomar áudio fica junto aos controles principais do consultor e não abre microfone',async()=>{
+ const t=tela('consultor');await t.iniciar();const button=t.el('consultoriaRetomarAudio');assert.equal(button.hidden,false);assert.equal(button.parentElement,t.el('muteBtn').parentElement);const antes=t.calls.length;await button.onclick();const novas=t.calls.slice(antes);assert.deepEqual(novas.filter(x=>x.escuta).map(x=>x.escuta).sort(),['privada','publica']);assert.equal(novas.some(x=>'mic' in x),false);assert.match(t.el('consultoriaEscutaStatus').textContent,/sucesso/);const tx=tela('audiodescritor');await tx.iniciar();assert.equal(tx.el('consultoriaRetomarAudio').hidden,true);
 });
