@@ -84,7 +84,7 @@ const SUPABASE_URL='https://vdtwfqnjfqswliefwccx.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY='sb_publishable_tWszpsCEaIPcM3BDbqls1A_ULBnfV_H';
 const sb=supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
 let eventosCache=[];
-let filtroAtual='pendentes';
+let filtroRenderizado=null;
 
 function t(v){ return v || '—'; }
 
@@ -245,15 +245,25 @@ function mostrarEventos(session){
 }
 
 
+function obterFiltroAtual(){
+ const marcado=document.querySelector('input[name="filtroEventos"]:checked');
+ if(marcado) return marcado.value;
+ document.getElementById('filtroPendentes').checked=true;
+ return 'pendentes';
+}
+function sincronizarFiltroEventos(){
+ if(filtroRenderizado===null || document.getElementById('eventosBox').hidden) return;
+ if(obterFiltroAtual()!==filtroRenderizado) renderEventos(eventosCache);
+}
 function configurarFiltrosEventos(){
  const opcoes=[...document.querySelectorAll('input[name="filtroEventos"]')];
  opcoes.forEach(opcao=>{
   opcao.addEventListener('change',()=>{
-   if(!opcao.checked) return;
-   filtroAtual=opcao.value;
-   renderEventos(eventosCache);
+   if(opcao.checked) sincronizarFiltroEventos();
   });
  });
+ // O navegador pode restaurar os radios após pageshow, sem emitir change.
+ window.addEventListener('pageshow',()=>setTimeout(sincronizarFiltroEventos,0));
 }
 function atualizarContadores(total, pendentes, liberados){
  document.getElementById('contadorTotal').textContent=String(total);
@@ -268,13 +278,14 @@ function atualizarContadores(total, pendentes, liberados){
  if(pendentesInput) pendentesInput.setAttribute('aria-label','Eventos pendentes, '+pendentes);
  if(liberadosInput) liberadosInput.setAttribute('aria-label','Eventos liberados, '+liberados);
 }
-function eventosFiltrados(visiveis, pendentes, liberados){
+function eventosFiltrados(filtroAtual, visiveis, pendentes, liberados){
  if(filtroAtual==='todos') return visiveis;
  if(filtroAtual==='liberados') return liberados;
  return pendentes;
 }
 
 function renderEventos(eventos){
+ const filtroAtual=obterFiltroAtual();
  const ocultos=obterEventosOcultos();
  const visiveis=eventos.filter(ev=>!ocultos.includes(ev.id));
 
@@ -309,7 +320,7 @@ function renderEventos(eventos){
  }
 
  atualizarContadores(visiveis.length, pendentes.length, liberados.length);
- const lista=eventosFiltrados(visiveis, pendentes, liberados);
+ const lista=eventosFiltrados(filtroAtual, visiveis, pendentes, liberados);
  let titulo='Eventos pendentes';
  let vazio='Nenhum evento pendente.';
  if(filtroAtual==='todos'){ titulo='Total de eventos'; vazio='Nenhum evento encontrado.'; }
@@ -317,9 +328,11 @@ function renderEventos(eventos){
  let conteudo='<h2>'+titulo+'</h2>';
  conteudo+=lista.length?lista.map(card).join(''):'<p>'+vazio+'</p>';
  document.getElementById('lista-eventos').innerHTML=conteudo;
+ filtroRenderizado=filtroAtual;
 }
 
 async function carregarEventos(){
+ filtroRenderizado=null;
  const {data}=await sb.auth.getSession();
  const session=data?.session;
 
@@ -341,15 +354,7 @@ async function carregarEventos(){
   if(!r.ok) throw AudescErros.resposta(new Error(dataEventos.error||dataEventos.erro||'Erro ao carregar eventos.'), dataEventos, r.status);
 
   eventosCache=dataEventos.eventos||[];
-  const ocultos=obterEventosOcultos();
-  const totalVisiveis=eventosCache.filter(ev=>!ocultos.includes(ev.id)).length;
-
-  if(!dataEventos.eventos || !dataEventos.eventos.length){
-   document.getElementById('lista-eventos').innerHTML='<p>Nenhum evento encontrado para este e-mail.</p>';
-   return;
-  }
-
-  renderEventos(dataEventos.eventos);
+  renderEventos(eventosCache);
  }catch(e){
   setMsg('status','Erro: '+(AudescErros.mensagem(e, 'não foi possível carregar eventos.')),'error');
  }
@@ -360,6 +365,8 @@ configurarFiltrosEventos();
 
 document.getElementById('sair').addEventListener('click', async()=>{
  await sb.auth.signOut();
+ filtroRenderizado=null;
+ eventosCache=[];
  mostrarLogin();
  emailPendenteMeus='';document.getElementById('otpMeusPanel').hidden=true;document.getElementById('otpMeus').value='';setMsg('loginStatus','Sessão encerrada. Informe o e-mail para receber novo link e código.','');
 });
