@@ -8,6 +8,9 @@
   const Estado = {
     adminToken: '',
     config: null,
+    configSalva: null,
+    tela: null,
+    salvando: false,
     paises: []
   };
 
@@ -31,7 +34,8 @@
     carregarRegra: document.getElementById('carregarRegra'),
     usarPadrao: document.getElementById('usarPadrao'),
     salvarBtn: document.getElementById('salvarBtn'),
-    salvarServicoBtn: document.getElementById('salvarServicoBtn')
+    salvarServicoBtn: document.getElementById('salvarServicoBtn'),
+    pendenciasConfig: document.getElementById('pendenciasConfig')
   };
 
   const Util = {
@@ -46,6 +50,16 @@
 
     normalizarCodigoLocal(valor) {
       return String(valor || '').trim().toUpperCase();
+    },
+
+    copiar(valor) { return JSON.parse(JSON.stringify(valor)); },
+
+    iguais(a, b) {
+      const ordenar = valor => Array.isArray(valor) ? valor.map(ordenar)
+        : valor && typeof valor === 'object'
+          ? Object.fromEntries(Object.keys(valor).sort().map(chave => [chave, ordenar(valor[chave])]))
+          : valor;
+      return JSON.stringify(ordenar(a)) === JSON.stringify(ordenar(b));
     },
 
     setStatus(mensagem, classe = '') {
@@ -141,7 +155,12 @@
     marcarGrupo(grupo,valor){ Estado.paises.forEach(p=>{if(p.grupo===grupo)p.habilitado=valor;}); this.render(); },
     aplicarNosSelects(){
       window.AUDESC_LOCAIS?.definirPaisesHabilitados(Estado.paises.filter(p=>p.habilitado).map(p=>p.codigo_iso));
-      const atual=Elementos.pais.value||'Brasil'; Localizacao.preencherPaises(); if([...Elementos.pais.options].some(o=>o.value===atual)) Elementos.pais.value=atual; Localizacao.atualizarUnidades();
+      const atual=Elementos.pais.value||'Brasil', unidade=Elementos.uf.value;
+      Localizacao.preencherPaises();
+      if([...Elementos.pais.options].some(o=>o.value===atual)) Elementos.pais.value=atual;
+      Localizacao.atualizarUnidades();
+      if(Elementos.pais.value===atual && [...Elementos.uf.options].some(o=>o.value===unidade)) Elementos.uf.value=unidade;
+      if(Estado.config) Pendencias.atualizar();
     },
     async salvar(){
       this.sincronizarEstado();
@@ -193,17 +212,17 @@
   };
 
   const Modelo = {
-    padrao() {
-      return Estado.config?.padrao || {
+    padrao(config = Estado.config) {
+      return config?.padrao || {
         servicosDisponiveis: ['audesc_transmissao', 'divulgacao_gratuita'],
         campos: {}
       };
     },
 
-    regraAtual() {
+    regraAtual(config = Estado.config) {
       const pais = Localizacao.codigoPais();
       const unidade = Localizacao.codigoUnidade();
-      return (Estado.config?.regras || []).find(regra =>
+      return (config?.regras || []).find(regra =>
         Util.normalizarCodigoLocal(regra.pais_codigo) === pais &&
         Util.normalizarCodigoLocal(regra.unidade_codigo) === unidade
       );
@@ -229,21 +248,23 @@
       );
     },
 
-    substituirRegraLocal(regra) {
+    substituirRegraLocal(regra, config = Estado.config) {
       const pais = Localizacao.codigoPais();
       const unidade = Localizacao.codigoUnidade();
-      const regras = (Estado.config.regras || []).filter(item => !(
+      const regras = config.regras || [];
+      const indice = regras.findIndex(item =>
         Util.normalizarCodigoLocal(item.pais_codigo) === pais &&
         Util.normalizarCodigoLocal(item.unidade_codigo) === unidade
-      ));
-      regras.push(regra);
-      Estado.config.regras = regras;
+      );
+      if(indice < 0) regras.push(regra);
+      else regras[indice] = regra;
+      config.regras = regras;
     },
 
-    removerRegraLocal() {
+    removerRegraLocal(config = Estado.config) {
       const pais = Localizacao.codigoPais();
       const unidade = Localizacao.codigoUnidade();
-      Estado.config.regras = (Estado.config.regras || []).filter(item => !(
+      config.regras = (config.regras || []).filter(item => !(
         Util.normalizarCodigoLocal(item.pais_codigo) === pais &&
         Util.normalizarCodigoLocal(item.unidade_codigo) === unidade
       ));
@@ -281,17 +302,8 @@
       return limites;
     },
 
-    regraLocal() {
-      const existente = Modelo.regraAtual() || {};
-      return {
-        pais_codigo: Localizacao.codigoPais(),
-        unidade_codigo: Localizacao.codigoUnidade(),
-        nome: Localizacao.nomeRegra(),
-        servicosDisponiveis: this.servicos(),
-        campos: this.campos(),
-        limites: this.limites(),
-        regrasPorServico: existente.regrasPorServico || {}
-      };
+    dadosLocais() {
+      return { servicosDisponiveis: this.servicos(), campos: this.campos(), limites: this.limites() };
     },
 
     regraServico() {
@@ -300,9 +312,83 @@
         const id = div.getAttribute('data-regra-campo');
         const comportamento = div.querySelector('[data-comportamento-campo]')?.value || 'usuario';
         const valor = div.querySelector('[data-valor-campo]')?.value || '';
-        campos[id] = { comportamento, valor };
+        campos[id] = { comportamento, valor: comportamento === 'fixo' ? valor : '' };
       });
       return { campos };
+    }
+  };
+
+  const Pendencias = {
+    chave(pais, unidade) {
+      return Util.normalizarCodigoLocal(pais) + '/' + Util.normalizarCodigoLocal(unidade);
+    },
+    chaveAtual() { return this.chave(Localizacao.codigoPais(), Localizacao.codigoUnidade()); },
+    servicoComparavel(regra) {
+      const alvo = window.AUDESC_CONFIG?.catalogo.getCamposParaRegrasPorServico() || [];
+      return Object.fromEntries(alvo.map(id => {
+        const campo = regra?.campos?.[id] || {};
+        const comportamento = campo.comportamento || 'usuario';
+        return [id, { comportamento, valor: comportamento === 'fixo' ? String(campo.valor ?? '') : '' }];
+      }));
+    },
+    capturarServico() {
+      if(!Estado.tela) return;
+      Estado.tela.servico = Elementos.servicoRegras.value;
+      Estado.tela.regraServico = this.servicoComparavel(LeituraTela.regraServico());
+    },
+    capturarLocal() {
+      Estado.tela = {
+        chave: this.chaveAtual(), pais: Elementos.pais.value, uf: Elementos.uf.value,
+        dados: LeituraTela.dadosLocais()
+      };
+      this.capturarServico();
+      this.atualizar();
+    },
+    servicoAlterado() {
+      return !!Estado.tela?.servico && !Util.iguais(
+        Estado.tela.regraServico, this.servicoComparavel(LeituraTela.regraServico())
+      );
+    },
+    localAlterado() {
+      return !!Estado.tela && !Util.iguais(Estado.tela.dados, LeituraTela.dadosLocais());
+    },
+    localValido() {
+      return !!Estado.config && !!Estado.tela && !!Localizacao.codigoPais() &&
+        !!Localizacao.codigoUnidade() && Estado.tela.chave === this.chaveAtual();
+    },
+    locaisGuardados(config = Estado.config) {
+      const mapear = c => new Map((c?.regras || []).map(r => [this.chave(r.pais_codigo, r.unidade_codigo), r]));
+      const salvas = mapear(Estado.configSalva), atuais = mapear(config);
+      return [...new Set([...salvas.keys(), ...atuais.keys()])].filter(chave =>
+        !Util.iguais(salvas.get(chave), atuais.get(chave))
+      );
+    },
+    atualizar() {
+      const valido = this.localValido();
+      const outros = this.locaisGuardados().filter(chave => chave !== this.chaveAtual()).length;
+      const guarda = valido && !!Elementos.servicoRegras.value && this.servicoAlterado();
+      Elementos.salvarServicoBtn.disabled = Estado.salvando || !guarda;
+      Elementos.salvarBtn.disabled = Estado.salvando || !valido;
+      const rotulo = outros ? 'Salvar todas as alterações pendentes' : 'Salvar configuração deste local';
+      if(Elementos.salvarBtn.textContent !== rotulo) Elementos.salvarBtn.textContent = rotulo;
+      const frases = [];
+      if(outros) frases.push(outros === 1
+        ? 'Há alterações guardadas em outro local. A gravação final inclui esse local.'
+        : 'Há alterações guardadas em ' + outros + ' outros locais. A gravação final inclui todos eles.');
+      if(guarda) frases.push('Há ajustes deste serviço ainda não guardados na tela.');
+      if(Estado.config && !valido) frases.push('Carregue a regra do local selecionado antes de salvar.');
+      const mensagem = frases.join(' ');
+      if(Elementos.pendenciasConfig.textContent !== mensagem) Elementos.pendenciasConfig.textContent = mensagem;
+    },
+    confirmarDescarte(incluirLocal = true) {
+      if(!this.servicoAlterado() && (!incluirLocal || !this.localAlterado())) return true;
+      return window.confirm('Há alterações que ainda não foram guardadas. Deseja descartá-las? Cancele para continuar ajustando ou salvar.');
+    },
+    restaurarLocal() {
+      if(!Estado.tela) return;
+      Elementos.pais.value = Estado.tela.pais;
+      Elementos.uf.value = Estado.tela.uf;
+      this.atualizar();
     }
   };
 
@@ -352,7 +438,7 @@
       }).join('');
     },
 
-    regrasServico() {
+    regrasServico(capturar = true) {
       const disponiveis = Modelo.servicosEfetivos();
       const lista = (window.AUDESC_CONFIG?.servicos.getLista() || [])
         .filter(servico => servico.ativo !== false && disponiveis.includes(servico.codigo));
@@ -377,6 +463,10 @@
         const comportamento = regraCampo.comportamento || 'usuario';
         return `<div class="panel" data-regra-campo="${Util.esc(id)}"><strong>${Util.esc(nome)}</strong><label for="comp_${Util.esc(id)}">Comportamento do campo</label><select id="comp_${Util.esc(id)}" data-comportamento-campo="${Util.esc(id)}"><option value="usuario" ${comportamento === 'usuario' ? 'selected' : ''}>Usuário escolhe</option><option value="fixo" ${comportamento === 'fixo' ? 'selected' : ''}>Valor fixo do sistema</option><option value="oculto_sem_valor" ${comportamento === 'oculto_sem_valor' ? 'selected' : ''}>Campo oculto sem valor</option></select><label>Valor fixo, quando aplicável</label>${this.inputValorFixo(id, regraCampo.valor ?? '')}</div>`;
       }).join('');
+      if(capturar && Estado.tela) {
+        Pendencias.capturarServico();
+        Pendencias.atualizar();
+      }
     },
 
     preview() {
@@ -403,8 +493,9 @@
       this.servicos();
       this.campos();
       this.limites();
-      this.regrasServico();
+      this.regrasServico(false);
       this.preview();
+      Pendencias.capturarLocal();
     }
   };
 
@@ -412,53 +503,121 @@
     async carregar() {
       const resposta = await Api.requisitar('/admin/formulario-config');
       Estado.config = resposta.config;
+      Estado.configSalva = Util.copiar(resposta.config);
       Render.tudo();
       Util.setStatus('Configuração carregada.', 'success');
     },
 
-    guardarRegrasServicoNaTela() {
-      const codigo = Elementos.servicoRegras.value || '';
-      if (!codigo) return;
-
-      const regra = Modelo.regraAtual() || { regrasPorServico: {} };
-      const regrasAtuais = regra.regrasPorServico || {};
-      regra.regrasPorServico = Object.assign({}, regrasAtuais, {
-        [codigo]: LeituraTela.regraServico()
-      });
-
-      Modelo.substituirRegraLocal(Object.assign({
+    regraEditavel(config) {
+      const existente = Modelo.regraAtual(config);
+      return existente ? Util.copiar(existente) : {
         pais_codigo: Localizacao.codigoPais(),
         unidade_codigo: Localizacao.codigoUnidade(),
         nome: Localizacao.nomeRegra(),
-        servicosDisponiveis: Modelo.servicosEfetivos(),
-        campos: Modelo.camposEfetivos(),
-        limites: Modelo.limitesEfetivos()
-      }, regra));
+        servicosDisponiveis: Util.copiar(Modelo.padrao(config).servicosDisponiveis || []),
+        campos: {}, limites: {}, regrasPorServico: {}
+      };
+    },
 
+    aplicarServico(config) {
+      const codigo = Elementos.servicoRegras.value;
+      if(!codigo || !Pendencias.servicoAlterado()) return;
+      const regra = this.regraEditavel(config);
+      const original = Modelo.regraAtual(Estado.configSalva);
+      const padraoOriginal = Modelo.padrao(Estado.configSalva).regrasPorServico || {};
+      const efetivaOriginal = original?.regrasPorServico?.[codigo] || padraoOriginal[codigo] || {};
+      const leitura = LeituraTela.regraServico();
+      const regras = Object.assign({}, regra.regrasPorServico || {});
+      if(Util.iguais(Pendencias.servicoComparavel(leitura), Pendencias.servicoComparavel(efetivaOriginal))){
+        if(Object.prototype.hasOwnProperty.call(original?.regrasPorServico || {}, codigo)) {
+          regras[codigo] = Util.copiar(original.regrasPorServico[codigo]);
+        } else {
+          delete regras[codigo];
+        }
+      } else {
+        const efetiva = regras[codigo] || Modelo.padrao(config).regrasPorServico?.[codigo] || {};
+        regras[codigo] = { ...efetiva, campos: { ...(efetiva.campos || {}), ...leitura.campos } };
+      }
+      regra.regrasPorServico = regras;
+      // Não crie uma regra local apenas por voltar aos valores herdados do padrão.
+      if(!original && !Object.keys(regra.campos || {}).length &&
+         !Object.keys(regra.limites || {}).length && !Object.keys(regras).length &&
+         Util.iguais(regra.servicosDisponiveis, Modelo.padrao(config).servicosDisponiveis || [])) {
+        Modelo.removerRegraLocal(config);
+      } else {
+        Modelo.substituirRegraLocal(regra, config);
+      }
+    },
+
+    aplicarDadosLocais(config) {
+      if(!Pendencias.localAlterado()) return;
+      const anterior = Estado.tela.dados;
+      const atual = LeituraTela.dadosLocais();
+      const regra = this.regraEditavel(config);
+      if(!Util.iguais(anterior.servicosDisponiveis, atual.servicosDisponiveis)) regra.servicosDisponiveis = atual.servicosDisponiveis;
+      for(const propriedade of ['campos','limites']){
+        const valores = { ...(regra[propriedade] || {}) };
+        for(const id of Object.keys(atual[propriedade])) {
+          if(!Util.iguais(anterior[propriedade][id], atual[propriedade][id])) valores[id] = atual[propriedade][id];
+        }
+        regra[propriedade] = valores;
+      }
+      Modelo.substituirRegraLocal(regra, config);
+    },
+
+    guardarRegrasServicoNaTela() {
+      if(Estado.salvando || !Pendencias.localValido() || !Pendencias.servicoAlterado()) return;
+      this.aplicarServico(Estado.config);
+      Pendencias.capturarServico();
       Render.preview();
+      Pendencias.atualizar();
       Util.setStatus(
-        'Ajustes deste serviço guardados na tela. Clique em salvar configuração deste local para gravar.',
+        'Ajustes deste serviço guardados na tela. Use o botão de salvamento final para gravar.',
         'success'
       );
     },
 
     async salvar() {
-      if (!Localizacao.codigoPais() || !Localizacao.codigoUnidade()) {
-        Util.setStatus('Selecione país e unidade administrativa.', 'error');
+      if(Estado.salvando) return;
+      if(!Pendencias.localValido()){
+        Util.setStatus('Selecione país e unidade administrativa e carregue a regra.', 'error');
         return;
       }
 
-      Modelo.substituirRegraLocal(LeituraTela.regraLocal());
-      const resposta = await Api.requisitar('/admin/formulario-config', {
-        method: 'PATCH',
-        body: JSON.stringify({ config: Estado.config })
-      });
-      Estado.config = resposta.config;
+      const config = Util.copiar(Estado.config);
+      this.aplicarServico(config);
+      this.aplicarDadosLocais(config);
+      if(!Pendencias.locaisGuardados(config).length) {
+        Util.setStatus('Nenhuma alteração pendente para salvar.', 'success');
+        return;
+      }
+
+      // Preserve o rascunho e a edição atual em caso de falha. Só confirme após resposta.
+      const controles = [...Elementos.configPanel.querySelectorAll('input, select, button')];
+      const desabilitados = controles.map(el => el.disabled);
+      Estado.salvando = true;
+      controles.forEach(el => { el.disabled = true; });
+      Pendencias.atualizar();
+      Util.setStatus('Salvando configurações.', '');
+      try {
+        const resposta = await Api.requisitar('/admin/formulario-config', {
+          method: 'PATCH',
+          body: JSON.stringify({ config })
+        });
+        if(!resposta.config) throw new Error('O servidor não confirmou a configuração salva.');
+        Estado.config = resposta.config;
+        Estado.configSalva = Util.copiar(resposta.config);
+      } finally {
+        Estado.salvando = false;
+        controles.forEach((el, indice) => { el.disabled = desabilitados[indice]; });
+        Pendencias.atualizar();
+      }
       Render.tudo();
       Util.setStatus('Configuração salva.', 'success');
     },
 
     usarPadrao() {
+      if(Estado.salvando || !Pendencias.localValido() || !Pendencias.confirmarDescarte()) return;
       Modelo.removerRegraLocal();
       Render.tudo();
       Util.setStatus(
@@ -586,21 +745,36 @@
   Elementos.salvarPaises.addEventListener('click',()=>CatalogoPaises.salvar().catch(e=>{Elementos.statusPaises.textContent=AudescErros.mensagem(e);Elementos.statusPaises.className='status error';}));
   document.addEventListener('change',e=>{if(e.target.matches('[data-pais-codigo]'))CatalogoPaises.sincronizarEstado();});
 
-  Elementos.pais.addEventListener('change', () => {
+      Elementos.pais.addEventListener('change', () => {
+        if(!Pendencias.confirmarDescarte()) { Pendencias.restaurarLocal(); return; }
         Localizacao.atualizarUnidades();
         Render.tudo();
       });
-      Elementos.uf.addEventListener('change', () => Render.tudo());
-      Elementos.carregarRegra.onclick = () => Render.tudo();
+      Elementos.uf.addEventListener('change', () => {
+        if(!Pendencias.confirmarDescarte()) { Pendencias.restaurarLocal(); return; }
+        Render.tudo();
+      });
+      Elementos.carregarRegra.onclick = () => {
+        if(Pendencias.confirmarDescarte()) Render.tudo();
+      };
       Elementos.usarPadrao.onclick = () => Persistencia.usarPadrao();
       Elementos.salvarBtn.onclick = () => Persistencia.salvar()
         .catch(erro => Util.setStatus('Erro: ' + AudescErros.mensagem(erro), 'error'));
-      Elementos.servicosBox.addEventListener('change', () => Render.preview());
-      Elementos.camposBox.addEventListener('change', () => Render.preview());
-      Elementos.limitesBox.addEventListener('input', () => Render.preview());
-      Elementos.limitesBox.addEventListener('change', () => Render.preview());
-      Elementos.servicoRegras.addEventListener('change', () => Render.regrasServico());
-      Elementos.regrasServicoBox.addEventListener('change', () => Render.preview());
+      const atualizarEdicao = () => { Render.preview(); Pendencias.atualizar(); };
+      Elementos.servicosBox.addEventListener('change', atualizarEdicao);
+      Elementos.camposBox.addEventListener('change', atualizarEdicao);
+      Elementos.limitesBox.addEventListener('input', atualizarEdicao);
+      Elementos.limitesBox.addEventListener('change', atualizarEdicao);
+      Elementos.servicoRegras.addEventListener('change', () => {
+        if(!Pendencias.confirmarDescarte(false)) {
+          Elementos.servicoRegras.value = Estado.tela.servico;
+          Pendencias.atualizar();
+          return;
+        }
+        Render.regrasServico();
+      });
+      Elementos.regrasServicoBox.addEventListener('change', atualizarEdicao);
+      Elementos.regrasServicoBox.addEventListener('input', () => Pendencias.atualizar());
       Elementos.salvarServicoBtn.onclick = () => Persistencia.guardarRegrasServicoNaTela();
     }
   };
