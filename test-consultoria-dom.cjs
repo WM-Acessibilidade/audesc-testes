@@ -19,8 +19,8 @@ function tela(papel,modo='publico',co=true){
  const ctx={window,document,fetch,navigator:{mediaDevices:{enumerateDevices:async()=>[]}},sessionStorage:store,localStorage:store,TextEncoder,TextDecoder,URL,console,setTimeout:window.setTimeout,setInterval:fn=>{timers.push(fn);return timers.length;},clearInterval:()=>{},Option:function(text,value){const o=document.createElement('option');o.textContent=text;o.value=value;return o;}};
  vm.createContext(ctx);for(const file of ['common.js','consultoria.js'])vm.runInContext(fs.readFileSync(__dirname+'/live/'+file,'utf8'),ctx);
  const publico=new Room();let retomadas=0,pausas=0,confirmar=false;
- const iniciar=()=>window.AudescConsultoria.iniciar({sala:'sala-ficticia',papel,nome:'Pessoa fictícia',senha:'CABC23',token:'ficticio',...(papel==='audiodescritor'?{publica:publico}:{}),aoMensagem:()=>{},aoConfirmarEncerramento:async()=>confirmar,aoAnunciarMensagem:(from,text)=>{if(document.getElementById('announceReceivedMessages').checked)calls.push({anuncio:from+': '+text});},aoPausar:async()=>pausas++,aoRetomar:async()=>retomadas++});
- return {iniciar,confirmar:v=>confirmar=v,el:id=>document.getElementById(id),document,estado,calls,timers,rooms,get retomadas(){return retomadas;},get pausas(){return pausas;}};
+ const iniciar=()=>window.AudescConsultoria.iniciar({sala:'sala-ficticia',papel,nome:'Pessoa fictícia',senha:'CABC23',token:'ficticio',...(papel==='audiodescritor'?{publica:publico}:{}),aoMensagem:()=>{},aoConfirmarEncerramento:async()=>confirmar,aoConfirmarSaida:async()=>confirmar,aoAnunciarMensagem:(from,text)=>{if(document.getElementById('announceReceivedMessages').checked)calls.push({anuncio:from+': '+text});},aoPausar:async()=>pausas++,aoRetomar:async()=>retomadas++});
+ return {C:window.AudescLiveCommon,iniciar,confirmar:v=>confirmar=v,el:id=>document.getElementById(id),document,estado,calls,timers,rooms,get retomadas(){return retomadas;},get pausas(){return pausas;}};
 }
 test('painel do consultor: controles próprios, cópia de links, nome seguro e texto reservado',async()=>{
  const t=tela('consultor');await t.iniciar();
@@ -65,4 +65,17 @@ test('consultor troca escuta por microfone ao transmitir e conserva silêncio na
 
 test('consultor só oferece encerramento quando responsável e exige confirmação',async()=>{
  const t=tela('consultor');await t.iniciar();assert.equal(t.el('consultoriaSair').textContent,'Sair da sala');t.estado.modo='consultor_transmitindo';await t.timers[0]();assert.equal(t.el('consultoriaSair').textContent,'Encerrar transmissão');await t.el('consultoriaSair').onclick();assert.equal(t.calls.some(x=>x.body?.acao==='finalizar_evento'),false);t.confirmar(true);await t.el('consultoriaSair').onclick();assert.equal(t.calls.filter(x=>x.body?.acao==='finalizar_evento').length,1);assert.equal(t.calls.some(x=>x.body?.acao==='sair'),false);
+});
+
+test('contador da equipe conta recebidas e ignora mensagens próprias',async()=>{
+ const t=tela('consultor');await t.iniciar();assert.match(t.el('consultoriaTitulo').textContent,/\(0\)$/);const sala=t.rooms.find(r=>r.token==='privada'),d=new TextEncoder().encode(JSON.stringify({type:'consultoria-texto',text:'Recebida'}));sala.handlers.dataReceived(d,{identity:'priv-tx'});assert.match(t.el('consultoriaTitulo').textContent,/\(1\)$/);t.el('consultoriaTexto').value='Minha resposta';await t.el('consultoriaTextoForm').onsubmit({preventDefault(){}});assert.match(t.el('consultoriaTitulo').textContent,/\(1\)$/);sala.handlers.dataReceived(d,{identity:'priv-tx'});await t.timers[0]();assert.match(t.el('consultoriaTitulo').textContent,/\(2\)$/);
+});
+test('pedido recebido anuncia tipo e remetente uma vez mesmo recolhido, sem mudar foco',async()=>{
+ for(const papel of ['consultor','audiodescritor']){const t=tela(papel);await t.iniciar();t.el('consultoriaPanel').open=false;t.el('consultoriaTexto').focus();t.el('announceReceivedMessages').checked=false;t.estado.pedido={id:'pedido-publico',de:papel==='consultor'?'audiodescritor':'consultor',para:papel,tipo:'publica'};await t.timers[0]();const live=t.el('consultoriaPedidoAnnouncement');assert.match(live.textContent,/solicita conversa pública/);assert.match(live.textContent,/Aceitar ou Recusar/);assert.equal(t.document.activeElement.id,'consultoriaTexto');const no=live.firstChild;await t.timers[0]();assert.equal(live.firstChild,no);t.estado.pedido=null;await t.timers[0]();assert.equal(live.textContent,'');}
+});
+test('cancelar saída conserva conexão; confirmar executa saída',async()=>{
+ const t=tela('consultor');await t.iniciar();await t.el('consultoriaSair').onclick();assert.equal(t.calls.some(x=>x.body?.acao==='sair'),false);assert.equal(t.el('consultoriaSair').hidden,false);t.confirmar(true);await t.el('consultoriaSair').onclick();assert.equal(t.calls.filter(x=>x.body?.acao==='sair').length,1);assert.equal(t.el('consultoriaSair').hidden,true);
+});
+test('temporizador do consultor é visível e conserva nó sem região de anúncio',async()=>{
+ const t=tela('consultor');await t.iniciar();const timer=t.el('transmissionTimeStatus');assert.equal(timer.hidden,false);assert.equal(timer.getAttribute('aria-live'),'off');assert.equal(timer.parentElement.nextElementSibling.id,'participantsDetails');t.C.setPassiveStatus('transmissionTimeStatus','Tempo restante: 2 minutos.');const no=timer.firstChild;t.C.setPassiveStatus('transmissionTimeStatus','Tempo restante: 1 minuto.');assert.equal(timer.firstChild,no);assert.equal(timer.getAttribute('aria-live'),'off');assert.equal(timer.hasAttribute('role'),false);
 });
