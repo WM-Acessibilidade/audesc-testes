@@ -172,7 +172,7 @@
         <button id="consultoriaAceitar" type="button" hidden>Aceitar conversa por voz</button>
         <button id="consultoriaRecusar" type="button" hidden>Recusar conversa por voz</button>
         <button id="consultoriaEncerrar" type="button" hidden>Encerrar conversa e retomar transmissão pública</button>
-        <button id="consultoriaMicRetry" type="button" hidden>Ativar meu microfone na conversa privada</button>
+        <button id="consultoriaMicRetry" type="button" hidden>Ativar meu microfone</button>
       </div>
       <div id="consultoriaStatus" class="status" role="status" aria-live="polite"></div>
       <div id="consultoriaMensagens" aria-label="Mensagens privadas da equipe"></div>
@@ -1359,7 +1359,7 @@
       const identificado=await resposta.json();if(!resposta.ok)throw new Error(identificado.error||'Senha ou sala inválida.');perfilConsultor=identificado.papel==='consultor';
     }
     if(perfilConsultor){
-      const j=await AudescConsultoria.iniciar({sala:roomCode,nome:transmitterName,papel:'consultor',senha:eventPassword,aoMensagem:addMessage});
+      const j=await AudescConsultoria.iniciar({sala:roomCode,nome:transmitterName,papel:'consultor',senha:eventPassword,aoMensagem:addMessage,aoEstado:updateReceiverList,aoAlerta:playMessageBeep});
       room=j.publica;activeSession=true;eventName=j.evento||eventName;
       room.on('participantConnected',updateReceiverList);room.on('participantDisconnected',updateReceiverList);
       document.getElementById('eventBadge').textContent='Evento: '+eventName;
@@ -1506,7 +1506,7 @@
     await carregarLimiteOuvintes();
     if(tokenData.consultoria_habilitada){
       let ganhoAntes=1;
-      await AudescConsultoria.iniciar({sala:roomCode,nome:transmitterName,papel:'audiodescritor',senha:eventPassword,token:tokenData.token,publica:room,aoMensagem:addMessage,
+      await AudescConsultoria.iniciar({sala:roomCode,nome:transmitterName,papel:'audiodescritor',senha:eventPassword,token:tokenData.token,publica:room,aoMensagem:addMessage,aoEstado:updateReceiverList,aoAlerta:playMessageBeep,
         aoPausar:async()=>{ganhoAntes=micGainNode?.gain?.value??1;cleanupAudioSources(false);},
         aoRetomar:async()=>{await publishConfiguredAudio();if(micGainNode)micGainNode.gain.value=ganhoAntes;}});
     }
@@ -1644,6 +1644,7 @@
   document.getElementById('endBtn').addEventListener('click', async () => {
     const ok = await confirmarAcao('Deseja encerrar a transmissão e disponibilizar a avaliação aos ouvintes elegíveis?', 'Encerrar transmissão'); if(!ok)return;
     try{const r=await fetch(EVENTS_API_URL+'/salas/'+encodeURIComponent(roomCode)+'/encerrar-transmissao',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({senha:eventPassword})});const j=await r.json();if(!r.ok)throw AudescErros.resposta(new Error(j.error), j, r.status);broadcastPayload({type:'transmission-ended',evaluationAvailable:j.avaliacao_ativa,expiresAt:j.expira_em});C.setStatus('transmitterStatus','Transmissão encerrada. Avaliação disponibilizada a '+j.elegiveis+' ouvinte(s) elegível(is) por '+j.prazo_minutos+' minutos.','success');}catch(e){C.setStatus('transmitterStatus','A transmissão foi encerrada, mas houve falha ao preparar a avaliação: '+AudescErros.mensagem(e),'warning');}
+    if(window.AudescConsultoria?.ativo())await AudescConsultoria.finalizarEvento();
     translationPilot.stop();
     // Encerra completamente a sessão local e retorna à tela inicial,
     // mantendo o mesmo comportamento do encerramento automático.

@@ -6,11 +6,11 @@
  function texto(id,value){const node=el(id);if(node&&node.textContent!==value)node.textContent=value;}
  function guardar(key,value){try{sessionStorage.setItem(key,value);}catch{}}
  function ler(key){try{return sessionStorage.getItem(key)||'';}catch{return '';}}
- async function api(path,body,token){const response=await fetch(API()+path,{method:'POST',headers:{'Content-Type':'application/json',...(atual?.sessao?{'x-consultoria-sessao':atual.sessao}:{}),...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify(body),cache:'no-store'});const j=await response.json().catch(()=>({}));if(!response.ok)throw Error(j.error||'Não foi possível concluir a operação.');return j;}
+ async function api(path,body,token){const response=await fetch(API()+path,{method:'POST',headers:{'Content-Type':'application/json',...(atual?.sessao?{'x-consultoria-sessao':atual.sessao,'x-consultoria-conexao':atual.conexao}:{}),...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify(body),cache:'no-store'});const j=await response.json().catch(()=>({}));if(!response.ok){const e=Error(j.error||'Não foi possível concluir a operação.');e.status=response.status;throw e;}return j;}
  function status(message){C.setStatus('consultoriaStatus',message);}
- function adicionarLog(from,text){const p=document.createElement('p');const strong=document.createElement('strong');strong.textContent=from+': ';p.append(strong,document.createTextNode(text));const box=el('consultoriaMensagens');box.prepend(p);while(box.children.length>50)box.lastElementChild.remove();const live=el('receivedMessageAnnouncement');if(live&&el('announceReceivedMessages')?.checked){live.textContent=from+': '+text;}}
- function anexarAudio(sala){sala.on('trackSubscribed',track=>{if(track.kind!=='audio')return;const audio=track.attach();audio.dataset.consultoriaAudio='true';audio.hidden=true;document.body.appendChild(audio);track.setVolume(Number(el('consultoriaVolume').value)/100);audio.play().catch(()=>status('Use Ativar escuta para ouvir o áudio.'));});sala.on('trackUnsubscribed',track=>track.detach().forEach(node=>node.remove()));}
- function contextoEstado(estado){if(!atual)return;atual.estado=estado;const co=estado.consultor;let badge=el('consultorBadge');if(!badge){badge=document.createElement('span');badge.id='consultorBadge';badge.className='badge';badge.style.display='block';badge.style.flexBasis='100%';badge.hidden=true;el('transmitterBadge').insertAdjacentElement('afterend',badge);}badge.hidden=!co;badge.textContent=co?'Consultor(a)'+(co.nome?': '+co.nome:''):'';
+ function adicionarLog(from,text){const p=document.createElement('p');const strong=document.createElement('strong');strong.textContent=from+': ';p.append(strong,document.createTextNode(text));const box=el('consultoriaMensagens');box.prepend(p);if(from!=='Você')atual?.aoAlerta?.();while(box.children.length>50)box.lastElementChild.remove();const live=el('receivedMessageAnnouncement');if(live&&el('announceReceivedMessages')?.checked){live.textContent=from+': '+text;}}
+ function anexarAudio(sala){const anexadas=new WeakSet();const anexar=track=>{if(track.kind!=='audio'||anexadas.has(track))return;anexadas.add(track);const audio=track.attach();audio.dataset.consultoriaAudio='true';audio.hidden=true;document.body.appendChild(audio);track.setVolume(Number(el('consultoriaVolume').value)/100);audio.play().catch(()=>status('Use Ativar escuta para ouvir o áudio.'));};sala.on('trackSubscribed',anexar);sala.on('trackUnsubscribed',track=>{anexadas.delete(track);track.detach().forEach(node=>node.remove());});sala.remoteParticipants.forEach(p=>p.audioTrackPublications.forEach(pub=>{if(pub.track)anexar(pub.track);}));}
+ function contextoEstado(estado){if(!atual)return;const anterior=atual.estado;const mudouEquipe=['audiodescritor','consultor'].some(p=>anterior?.[p]?.publicIdentity!==estado[p]?.publicIdentity);atual.estado=estado;el('muteBtn').disabled=atual.papel==='audiodescritor'&&!['publico','conversa_publica'].includes(estado.modo);const co=estado.consultor;let badge=el('consultorBadge');if(!badge){badge=document.createElement('span');badge.id='consultorBadge';badge.className='badge';badge.style.display='block';badge.style.flexBasis='100%';badge.hidden=true;el('transmitterBadge').insertAdjacentElement('afterend',badge);}badge.hidden=!co;badge.textContent=co?'Consultor(a)'+(co.nome?': '+co.nome:''):'';
   if(atual.papel==='consultor')texto('transmitterBadge',estado.audiodescritor?'Audiodescritor(a): '+estado.audiodescritor.nome:'Aguardando audiodescritor(a)');
   texto('consultoriaAbrir',atual.papel==='consultor'?'Solicitar conversa por voz':estado.exigirAceiteConsultor?'Solicitar conversa com o consultor':'Abrir conversa com o consultor');
   el('consultoriaAbrir').hidden=!['publico','conversa_publica'].includes(estado.modo);el('consultoriaAbrir').disabled=atual.busy||!estado.consultor||!estado.audiodescritor;
@@ -25,17 +25,19 @@
   texto('consultoriaModo',pedido?'Pedido de conversa '+(estado.pedido.tipo==='substituicao'?'de substituição: você transmitirá sozinho ao público.':estado.pedido.tipo==='publica'?'pública: os ouvintes ouvirão vocês.':'privada.')+' Aguardando sua resposta.':modeLabel[estado.modo]||'Verificando o áudio.');
   if(document.activeElement!==el('consultoriaExigirAceite'))el('consultoriaExigirAceite').checked=!!estado.exigirAceiteConsultor;
   if(document.activeElement!==el('blockMessagesEnabled'))el('blockMessagesEnabled').checked=!!estado[atual.papel]?.indisponivel;
+  if(mudouEquipe)atual.aoEstado?.();
  }
  async function sincronizar(estado){if(!atual)return;const a=atual;const anterior=a.estado?.modo;contextoEstado(estado);
   if(!['publico','conversa_publica'].includes(estado.modo)&&a.papel==='audiodescritor'&&!a.publicoPausado){a.publicoPausado=true;await a.aoPausar?.();}
   if(estado.modo!=='privado')await a.privada.localParticipant.setMicrophoneEnabled(false);
   else if(!a.micFalhou){try{await a.privada.localParticipant.setMicrophoneEnabled(true,{deviceId:el('consultoriaMicrofone').value||undefined});}catch(e){a.micFalhou=true;status('Não foi possível ativar seu microfone privado. Verifique a permissão do navegador e use Ativar meu microfone.');}}
   el('consultoriaMicRetry').hidden=estado.modo!=='privado'||!a.micFalhou;
-  if(a.papel==='consultor'){await a.publica.localParticipant.setMicrophoneEnabled(['conversa_publica','consultor_transmitindo','retomando_conversa_publica'].includes(estado.modo),{deviceId:el('consultoriaMicrofone').value||undefined});}
+  if(a.papel==='consultor'){const transmitir=['conversa_publica','consultor_transmitindo','retomando_conversa_publica'].includes(estado.modo);if(!transmitir)await a.publica.localParticipant.setMicrophoneEnabled(false);else if(!a.micFalhou){try{await a.publica.localParticipant.setMicrophoneEnabled(true,{deviceId:el('consultoriaMicrofone').value||undefined});}catch{a.micFalhou=true;status('Não foi possível ativar seu microfone público. Verifique a permissão e use Ativar meu microfone.');}}}
+  el('consultoriaMicRetry').hidden=!['privado','conversa_publica','consultor_transmitindo'].includes(estado.modo)||!a.micFalhou;
   if(['publico','conversa_publica'].includes(estado.modo)&&a.publicoPausado){a.publicoPausado=false;await a.aoRetomar?.();status('Transmissão pública retomada.');}
   if(anterior&&anterior!==estado.modo)status(el('consultoriaModo').textContent);
  }
- async function atualizar(){if(!atual||atual.polling)return;const a=atual;a.polling=true;try{const j=await api('/consultoria/estado',{sala:a.sala});await sincronizar(j.estado);}catch(e){await a.privada.localParticipant.setMicrophoneEnabled(false).catch(()=>{});status(e.message);}finally{a.polling=false;}}
+ async function atualizar(){if(!atual||atual.polling)return;const a=atual;a.polling=true;try{const j=await api('/consultoria/estado',{sala:a.sala});await sincronizar(j.estado);}catch(e){await a.privada.localParticipant.setMicrophoneEnabled(false).catch(()=>{});if([401,403].includes(e.status)){await parar();C.switchStep('step-form');C.setStatus('transmitterStatus',e.message);return;}status(e.message);}finally{a.polling=false;}}
  async function acao(acao,dados={}){if(!atual||atual.busy)return;atual.busy=true;try{const j=await api('/consultoria/acao',{sala:atual.sala,acao,...dados});await sincronizar(j.estado);}catch(e){status(e.message);await atualizar();}finally{if(atual){atual.busy=false;contextoEstado(atual.estado);}}}
  function controles(){
   el('consultoriaSubstituir').onclick=()=>acao('solicitar',{tipo:'substituicao'});el('consultoriaAssumir').onclick=()=>acao('assumir_queda');el('consultoriaRetomar').onclick=()=>acao('retomar');
@@ -55,13 +57,14 @@
   const key='audesc-consultoria:'+options.sala+':'+options.papel;
   const j=await api('/consultoria/entrada',{sala:options.sala,nome:options.nome,papel:options.papel,senha:options.senha,sessao:ler(key)},options.token);
   const LK=await C.carregarLiveKit(),privada=new LK.Room();
-  atual={...options,sessao:j.sessao,sala:j.sala,privada,estado:null,busy:false,micFalhou:false,publicoPausado:false};guardar(key,j.sessao);
+  atual={...options,sessao:j.sessao,conexao:j.conexao,sala:j.sala,privada,estado:null,busy:false,micFalhou:false,publicoPausado:false};guardar(key,j.sessao);
   try{
    if(options.papel==='consultor'){
     atual.publica=new LK.Room();anexarAudio(atual.publica);
-    atual.publica.on('dataReceived',(data,p)=>{const m=C.decodePayload(data);if(!p&&m?.type==='consultoria-ouvinte')options.aoMensagem(m.from,m.text);});
+    atual.publica.on('dataReceived',(data,p)=>{const m=C.decodePayload(data);if(!p&&m?.type==='consultoria-ouvinte')options.aoMensagem(m.from,m.text);if(m?.type==='transmission-ended'&&p?.identity===atual?.estado?.audiodescritor?.publicIdentity)parar().then(()=>{C.switchStep('step-form');C.setStatus('transmitterStatus','A transmissão foi encerrada pelo audiodescritor.');}).catch(()=>{});});
     await atual.publica.connect(C.livekitUrl,j.publicToken);
    }
+   if(options.papel==='audiodescritor')anexarAudio(atual.publica);
    anexarAudio(privada);
    privada.on('dataReceived',(data,p)=>{const m=C.decodePayload(data),outro=atual?.papel==='consultor'?'audiodescritor':'consultor',dest=atual?.estado?.[outro];if(m?.type==='consultoria-texto'&&p?.identity===dest?.identity)adicionarLog((outro==='consultor'?'Consultor(a)':'Audiodescritor(a)')+': '+dest.nome,String(m.text||'').slice(0,4000));});
    await privada.connect(C.livekitUrl,j.privateToken);
@@ -76,9 +79,10 @@
    return {publica:atual.publica,sala:j.sala,evento:j.evento,estado:j.estado};
   }catch(e){await parar();throw e;}
  }
- async function parar(avisar=true){const a=atual;if(!a)return;atual=null;clearInterval(a.timer);if(avisar)await fetch(API()+'/consultoria/acao',{method:'POST',headers:{'Content-Type':'application/json','x-consultoria-sessao':a.sessao},body:JSON.stringify({sala:a.sala,acao:'sair'}),keepalive:true}).catch(()=>{});await a.privada.localParticipant.setMicrophoneEnabled(false).catch(()=>{});await a.privada.disconnect();await a.publica?.disconnect();el('consultoriaPanel').hidden=true;}
- root.addEventListener('pagehide',()=>{if(atual)fetch(API()+'/consultoria/acao',{method:'POST',headers:{'Content-Type':'application/json','x-consultoria-sessao':atual.sessao},body:JSON.stringify({sala:atual.sala,acao:'sair'}),keepalive:true}).catch(()=>{});});
+ async function parar(avisar=true){const a=atual;if(!a)return;atual=null;clearInterval(a.timer);if(avisar)await fetch(API()+'/consultoria/acao',{method:'POST',headers:{'Content-Type':'application/json','x-consultoria-sessao':a.sessao,'x-consultoria-conexao':a.conexao},body:JSON.stringify({sala:a.sala,acao:'sair'}),keepalive:true}).catch(()=>{});await a.privada.localParticipant.setMicrophoneEnabled(false).catch(()=>{});await a.privada.disconnect();await a.publica?.disconnect();el('consultoriaPanel').hidden=true;}
+ root.addEventListener('pagehide',()=>{if(atual)fetch(API()+'/consultoria/acao',{method:'POST',headers:{'Content-Type':'application/json','x-consultoria-sessao':atual.sessao,'x-consultoria-conexao':atual.conexao},body:JSON.stringify({sala:atual.sala,acao:'sair'}),keepalive:true}).catch(()=>{});});
  root.AudescConsultoria={iniciar,parar,ativo:()=>!!atual,modo:()=>atual?.estado?.modo,
+  finalizarEvento:async()=>{await acao('finalizar_evento');await parar(false);},
   ehEquipe:id=>id.startsWith('audesc-consultor-')||['consultor','audiodescritor'].some(p=>atual?.estado?.[p]?.publicIdentity===id),
   disponibilidade:indisponivel=>acao('disponibilidade',{indisponivel}),
   async enviarOuvintes(payload,selecionados){await api('/consultoria/ouvintes',{sala:atual.sala,texto:payload.text,modo:selecionados?.length?'selecionados':'todos',selecionados:selecionados||[]});}
