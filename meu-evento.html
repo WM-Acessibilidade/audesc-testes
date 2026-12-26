@@ -124,7 +124,7 @@ function render(){
  const editavel=podeEditar(ev);
  const publico='evento.html?id='+encodeURIComponent(ev.id);
  if(!editavel&&ev.status_publicacao==='aprovado'){
-  document.getElementById('conteudo').innerHTML=`<section class="card"><h2>${esc(ev.titulo_publicado||ev.titulo_original)}</h2><p>Este evento já foi pago ou liberado. A edição pelo organizador está bloqueada.</p><p><a class="button-link" href="${publico}">Abrir anúncio público do evento</a></p></section>${preview(ev)}`;
+  document.getElementById('conteudo').innerHTML=`<section class="card"><h2>${esc(ev.titulo_publicado||ev.titulo_original)}</h2><p>Este evento já foi pago ou liberado. A edição pelo organizador está bloqueada.</p>${ev.tipo_evento==='publico'?`<p><a class="button-link" href="${publico}">Abrir anúncio público do evento</a></p>`:'<p>Evento restrito, sem divulgação pública.</p>'}</section>${preview(ev)}`;
   return;
  }
  if(!modoEdicao){

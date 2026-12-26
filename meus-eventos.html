@@ -55,7 +55,7 @@ button{cursor:pointer;border-radius:8px;border:1px solid #333}
 
 <div class="msg">
 <p>Nesta página, o nome de cada evento funciona como um link.</p>
-<p>Eventos pendentes abrem a página de visualização e edição. Eventos liberados abrem a página pública do anúncio.</p>
+<p>Eventos pendentes abrem a ficha para visualização ou edição. Eventos públicos aprovados e liberados abrem o anúncio público. Eventos restritos permanecem na ficha do organizador.</p>
 </div>
 <fieldset class="filtros-eventos">
 <label>
@@ -295,7 +295,7 @@ function renderEventos(eventos){
  function card(ev){
   return `
   <section class="card">
-   <h3><a href="${ev.status_operacao==='liberado' && ev.status_publicacao==='aprovado' ? 'evento.html?id='+encodeURIComponent(ev.id) : 'meu-evento.html?id='+encodeURIComponent(ev.id)}">${t(ev.titulo_publicado||ev.titulo_original)}</a></h3>
+   <h3><a href="${ev.tipo_evento==='publico' && ev.status_operacao==='liberado' && ev.status_publicacao==='aprovado' ? 'evento.html?id='+encodeURIComponent(ev.id) : 'meu-evento.html?id='+encodeURIComponent(ev.id)}">${t(ev.titulo_publicado||ev.titulo_original)}</a></h3>
    <p class="status">
     Publicação: ${t(ev.status_publicacao)} |
     Pagamento: ${t(ev.status_pagamento)} |
