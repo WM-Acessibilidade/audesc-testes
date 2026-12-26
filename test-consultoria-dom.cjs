@@ -19,7 +19,7 @@ function tela(papel,modo='publico',co=true){
  const ctx={window,document,fetch,navigator:{mediaDevices:{enumerateDevices:async()=>[]}},sessionStorage:store,localStorage:store,TextEncoder,TextDecoder,URL,console,setTimeout:window.setTimeout,setInterval:fn=>{timers.push(fn);return timers.length;},clearInterval:()=>{},Option:function(text,value){const o=document.createElement('option');o.textContent=text;o.value=value;return o;}};
  vm.createContext(ctx);for(const file of ['common.js','consultoria.js'])vm.runInContext(fs.readFileSync(__dirname+'/live/'+file,'utf8'),ctx);
  const publico=new Room();let retomadas=0,pausas=0;
- const iniciar=()=>window.AudescConsultoria.iniciar({sala:'sala-ficticia',papel,nome:'Pessoa fictícia',senha:'CABC23',token:'ficticio',...(papel==='audiodescritor'?{publica:publico}:{}),aoMensagem:()=>{},aoPausar:async()=>pausas++,aoRetomar:async()=>retomadas++});
+ const iniciar=()=>window.AudescConsultoria.iniciar({sala:'sala-ficticia',papel,nome:'Pessoa fictícia',senha:'CABC23',token:'ficticio',...(papel==='audiodescritor'?{publica:publico}:{}),aoMensagem:()=>{},aoAnunciarMensagem:(from,text)=>{if(document.getElementById('announceReceivedMessages').checked)calls.push({anuncio:from+': '+text});},aoPausar:async()=>pausas++,aoRetomar:async()=>retomadas++});
  return {iniciar,el:id=>document.getElementById(id),document,estado,calls,timers,rooms,get retomadas(){return retomadas;},get pausas(){return pausas;}};
 }
 test('painel do consultor: controles próprios, cópia de links, nome seguro e texto reservado',async()=>{
@@ -49,4 +49,12 @@ test('sem consultor não há rótulo nem campo vazio; autorização de queda é 
 
 test('Retomar áudio fica junto aos controles principais do consultor e não abre microfone',async()=>{
  const t=tela('consultor');await t.iniciar();const button=t.el('consultoriaRetomarAudio');assert.equal(button.hidden,false);assert.equal(button.parentElement,t.el('muteBtn').parentElement);const antes=t.calls.length;await button.onclick();const novas=t.calls.slice(antes);assert.deepEqual(novas.filter(x=>x.escuta).map(x=>x.escuta).sort(),['privada','publica']);assert.equal(novas.some(x=>'mic' in x),false);assert.match(t.el('consultoriaEscutaStatus').textContent,/sucesso/);const tx=tela('audiodescritor');await tx.iniciar();assert.equal(tx.el('consultoriaRetomarAudio').hidden,true);
+});
+
+test('texto privado recebido usa anúncio compartilhado nos dois perfis, sem mover foco e mesmo recolhido',async()=>{
+ for(const papel of ['consultor','audiodescritor']){const t=tela(papel);await t.iniciar();t.el('announceReceivedMessages').checked=true;t.el('consultoriaPanel').open=false;t.el('consultoriaTexto').focus();const sala=t.rooms.find(r=>r.token==='privada'),peer=papel==='consultor'?'priv-tx':'priv-co',data=new TextEncoder().encode(JSON.stringify({type:'consultoria-texto',text:'Mensagem de teste'}));sala.handlers.dataReceived(data,{identity:peer});sala.handlers.dataReceived(data,{identity:peer});assert.equal(t.calls.filter(x=>x.anuncio).length,2);assert.equal(t.document.activeElement.id,'consultoriaTexto');t.el('announceReceivedMessages').checked=false;sala.handlers.dataReceived(data,{identity:peer});assert.equal(t.calls.filter(x=>x.anuncio).length,2);assert.ok(!t.el('muteStatus').textContent.includes('só será usado'));}
+});
+
+test('painel segue presença do consultor; sua saída não retoma o público e mantém retomada manual disponível',async()=>{
+ const t=tela('audiodescritor','publico',false);await t.iniciar();assert.equal(t.el('consultoriaPanel').hidden,true);t.estado.consultor={nome:'Consultor fictício',identity:'priv-co',publicIdentity:'pub-co'};await t.timers[0]();assert.equal(t.el('consultoriaPanel').hidden,false);t.estado.consultor=null;t.estado.modo='interrompido';await t.timers[0]();assert.equal(t.el('consultoriaPanel').hidden,true);assert.equal(t.retomadas,0);assert.equal(t.el('consultoriaRetomarSemConsultor').hidden,false);await t.el('consultoriaRetomarSemConsultor').onclick();assert.equal(t.estado.modo,'publico');assert.equal(t.el('consultoriaRetomarSemConsultor').hidden,true);
 });

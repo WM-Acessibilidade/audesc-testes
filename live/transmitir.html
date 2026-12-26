@@ -153,6 +153,7 @@
         <button id="copyLinkBtn" class="ghost" type="button">Copiar link</button>
       </div>
       <div class="actions">
+        <button id="consultoriaRetomarSemConsultor" class="secondary" type="button" hidden>Retomar transmissão pública</button>
         <button id="consultoriaRetomarAudio" class="ghost" type="button" hidden>Retomar áudio</button>
         <button id="muteBtn" class="danger" type="button">Silenciar microfone</button>
         <button id="endBtn" class="secondary" type="button">Encerrar transmissão</button>
@@ -359,7 +360,7 @@
 <script src="livekit-config.js"></script>
 <script src="common.js?v=duracao-20261222"></script>
 <script src="traducao-piloto.js?v=2&erros=1"></script>
-<script src="consultoria.js?v=20261226-2"></script>
+<script src="consultoria.js?v=20261226-3"></script>
 <script>
 (function() {
   const C = window.AudescLiveCommon;
@@ -1367,7 +1368,7 @@
       const identificado=await resposta.json();if(!resposta.ok)throw new Error(identificado.error||'Senha ou sala inválida.');perfilConsultor=identificado.papel==='consultor';
     }
     if(perfilConsultor){
-      const j=await AudescConsultoria.iniciar({sala:roomCode,nome:transmitterName,papel:'consultor',senha:eventPassword,aoMensagem:addMessage,aoEstado:updateReceiverList,aoAlerta:playMessageBeep});
+      const j=await AudescConsultoria.iniciar({sala:roomCode,nome:transmitterName,papel:'consultor',senha:eventPassword,aoMensagem:addMessage,aoEstado:updateReceiverList,aoAlerta:playMessageBeep,aoAnunciarMensagem:anunciarMensagemRecebida});
       room=j.publica;activeSession=true;eventName=j.evento||eventName;
       room.on('participantConnected',updateReceiverList);room.on('participantDisconnected',updateReceiverList);
       document.getElementById('eventBadge').textContent='Evento: '+eventName;
@@ -1514,7 +1515,7 @@
     await carregarLimiteOuvintes();
     if(tokenData.consultoria_habilitada){
       let ganhoAntes=1;
-      await AudescConsultoria.iniciar({sala:roomCode,nome:transmitterName,papel:'audiodescritor',senha:eventPassword,token:tokenData.token,publica:room,aoMensagem:addMessage,aoEstado:updateReceiverList,aoAlerta:playMessageBeep,
+      await AudescConsultoria.iniciar({sala:roomCode,nome:transmitterName,papel:'audiodescritor',senha:eventPassword,token:tokenData.token,publica:room,aoMensagem:addMessage,aoEstado:updateReceiverList,aoAlerta:playMessageBeep,aoAnunciarMensagem:anunciarMensagemRecebida,
         aoPausar:async()=>{ganhoAntes=micGainNode?.gain?.value??1;cleanupAudioSources(false);},
         aoRetomar:async()=>{await publishConfiguredAudio();if(micGainNode)micGainNode.gain.value=ganhoAntes;}});
     }
