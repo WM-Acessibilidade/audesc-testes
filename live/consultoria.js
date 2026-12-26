@@ -70,7 +70,7 @@
    await privada.connect(C.livekitUrl,j.privateToken);
    const vinculo=atual;
    for(const sala of [atual.publica,privada])sala.on('disconnected',()=>{if(atual===vinculo)parar().finally(()=>{C.switchStep('step-form');C.setStatus('transmitterStatus','Conexão da equipe encerrada. Entre novamente para retornar.');}).catch(()=>{});});
-   controles();el('consultoriaPanel').hidden=false;el('consultoriaPreferencia').hidden=options.papel!=='consultor';el('consultoriaQueda').hidden=options.papel!=='audiodescritor';el('consultoriaSair').hidden=options.papel!=='consultor';
+   controles();el('consultoriaPanel').hidden=false;el('consultoriaConfig').hidden=false;el('consultoriaPreferencia').hidden=options.papel!=='consultor';el('consultoriaQueda').hidden=options.papel!=='audiodescritor';el('consultoriaSair').hidden=options.papel!=='consultor';
    for(const id of ['transmissionSettings','muteBtn','endBtn','requestADEvaluationBtn'])if(el(id))el(id).hidden=options.papel==='consultor';
    texto('blockMessagesEnabled-label','Indisponível para receber mensagens dos ouvintes');
    if(options.papel==='consultor'){el('transmissionTimeStatus').hidden=true;texto('muteStatus','Escuta da transmissão. Seu microfone só será usado na conversa privada.');}
@@ -79,7 +79,7 @@
    return {publica:atual.publica,sala:j.sala,evento:j.evento,estado:j.estado};
   }catch(e){await parar();throw e;}
  }
- async function parar(avisar=true){const a=atual;if(!a)return;atual=null;clearInterval(a.timer);if(avisar)await fetch(API()+'/consultoria/acao',{method:'POST',headers:{'Content-Type':'application/json','x-consultoria-sessao':a.sessao,'x-consultoria-conexao':a.conexao},body:JSON.stringify({sala:a.sala,acao:'sair'}),keepalive:true}).catch(()=>{});await a.privada.localParticipant.setMicrophoneEnabled(false).catch(()=>{});await a.privada.disconnect();await a.publica?.disconnect();el('consultoriaPanel').hidden=true;}
+ async function parar(avisar=true){const a=atual;if(!a)return;atual=null;clearInterval(a.timer);if(avisar)await fetch(API()+'/consultoria/acao',{method:'POST',headers:{'Content-Type':'application/json','x-consultoria-sessao':a.sessao,'x-consultoria-conexao':a.conexao},body:JSON.stringify({sala:a.sala,acao:'sair'}),keepalive:true}).catch(()=>{});await a.privada.localParticipant.setMicrophoneEnabled(false).catch(()=>{});await a.privada.disconnect();await a.publica?.disconnect();el('consultoriaPanel').hidden=true;el('consultoriaConfig').hidden=true;}
  root.addEventListener('pagehide',()=>{if(atual)fetch(API()+'/consultoria/acao',{method:'POST',headers:{'Content-Type':'application/json','x-consultoria-sessao':atual.sessao,'x-consultoria-conexao':atual.conexao},body:JSON.stringify({sala:atual.sala,acao:'sair'}),keepalive:true}).catch(()=>{});});
  root.AudescConsultoria={iniciar,parar,ativo:()=>!!atual,modo:()=>atual?.estado?.modo,
   finalizarEvento:async()=>{await acao('finalizar_evento');await parar(false);},

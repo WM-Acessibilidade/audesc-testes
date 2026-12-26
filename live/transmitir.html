@@ -181,14 +181,7 @@
         <textarea id="consultoriaTexto" maxlength="4000" required></textarea>
         <button type="submit">Enviar mensagem privada à equipe</button>
       </form>
-      <details><summary>Configurações da escuta e da conversa privada</summary>
-        <label id="consultoriaQueda"><input id="consultoriaAutorizarQueda" type="checkbox" checked> Permitir que o consultor assuma a transmissão em caso de queda da minha conexão (nos modos público e privado)</label>
-        <label id="consultoriaPreferencia"><input id="consultoriaExigirAceite" type="checkbox"> Pedir minha autorização antes de abrir conversa por áudio</label>
-        <label for="consultoriaMicrofone">Microfone para a conversa privada</label><select id="consultoriaMicrofone"><option value="">Padrão do dispositivo</option></select>
-        <label for="consultoriaVolume">Volume da escuta</label><input id="consultoriaVolume" type="range" min="0" max="100" value="100">
-        <button id="consultoriaEscutar" type="button">Ativar escuta</button>
-        <button id="consultoriaSair" type="button" hidden>Sair como consultor</button>
-      </details>
+
     </section>
     <details class="collapse" id="participantsDetails">
       <summary id="participantsSummary">Ouvintes na sala (0)</summary>
@@ -330,6 +323,15 @@
         <hr aria-hidden="true">
         <h3>Diagnóstico da transmissão</h3>
         <div id="diagnosticBox" class="status">recursos de transmissão ainda não carregados.</div></div>
+      <section id="consultoriaConfig" hidden aria-labelledby="consultoriaConfigTitulo">
+        <h3 id="consultoriaConfigTitulo">Comunicação entre audiodescritor e consultor</h3>
+        <label id="consultoriaQueda"><input id="consultoriaAutorizarQueda" type="checkbox" checked> Permitir que o consultor assuma a transmissão em caso de queda da minha conexão (nos modos público e privado)</label>
+        <label id="consultoriaPreferencia"><input id="consultoriaExigirAceite" type="checkbox"> Pedir minha autorização antes de abrir conversa por áudio</label>
+        <label for="consultoriaMicrofone">Microfone para a conversa privada</label><select id="consultoriaMicrofone"><option value="">Padrão do dispositivo</option></select>
+        <label for="consultoriaVolume">Volume da escuta</label><input id="consultoriaVolume" type="range" min="0" max="100" value="100">
+        <button id="consultoriaEscutar" type="button">Ativar escuta</button>
+        <button id="consultoriaSair" type="button" hidden>Sair como consultor</button>
+      </section>
       </div>
     </details>
 
