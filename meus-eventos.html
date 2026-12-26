@@ -15,6 +15,7 @@ button{cursor:pointer;border-radius:8px;border:1px solid #333}
 .msg{padding:12px;border:1px solid #ccc;border-radius:8px;background:#f6f6f6;margin:16px 0}
 .success{border-color:#237a3b;background:#e8f6ec}
 .error{border-color:#a40000;background:#fff0f0}
+#status:empty{padding:0;margin:0;border:0}
 .small{font-size:.95rem;color:#444}
 .toplink{margin-bottom:16px}.skiplinks a{display:inline-block;margin-right:12px}.card h3 a{color:#0645ad}.filtros-eventos{border:1px solid #ccc;border-radius:8px;padding:12px;margin:16px 0;background:#fff}.filtros-eventos label{display:block;margin:8px 0}
 
@@ -49,6 +50,7 @@ button{cursor:pointer;border-radius:8px;border:1px solid #333}
 </div>
 </section>
 
+<div id="status" class="msg" role="status" aria-live="polite" aria-atomic="true"></div>
 <section id="eventosBox" hidden>
 <p id="emailAutenticado" class="msg success"></p>
 <button id="sair" type="button">Sair / usar outro e-mail</button>
@@ -57,22 +59,21 @@ button{cursor:pointer;border-radius:8px;border:1px solid #333}
 <p>Nesta página, o nome de cada evento funciona como um link.</p>
 <p>Eventos pendentes abrem a ficha para visualização ou edição. Eventos públicos aprovados e liberados abrem o anúncio público. Eventos restritos permanecem na ficha do organizador.</p>
 </div>
-<fieldset class="filtros-eventos">
+<fieldset id="filtrosEventos" class="filtros-eventos" disabled>
 <label>
-<input type="radio" name="filtroEventos" id="filtroTotal" value="todos" aria-label="Total de eventos, 0">
-<span aria-hidden="true">Total de eventos, <span id="contadorTotal">0</span></span>
+<input type="radio" name="filtroEventos" id="filtroTotal" value="todos" aria-label="Total de eventos">
+<span aria-hidden="true">Total de eventos<span id="contadorTotal"></span></span>
 </label>
 <label>
-<input type="radio" name="filtroEventos" id="filtroPendentes" value="pendentes" checked aria-label="Eventos pendentes, 0">
-<span aria-hidden="true">Eventos pendentes, <span id="contadorPendentes">0</span></span>
+<input type="radio" name="filtroEventos" id="filtroPendentes" value="pendentes" checked aria-label="Eventos pendentes">
+<span aria-hidden="true">Eventos pendentes<span id="contadorPendentes"></span></span>
 </label>
 <label>
-<input type="radio" name="filtroEventos" id="filtroLiberados" value="liberados" aria-label="Eventos liberados, 0">
-<span aria-hidden="true">Eventos liberados, <span id="contadorLiberados">0</span></span>
+<input type="radio" name="filtroEventos" id="filtroLiberados" value="liberados" aria-label="Eventos liberados">
+<span aria-hidden="true">Eventos liberados<span id="contadorLiberados"></span></span>
 </label>
 </fieldset>
-<div id="status" class="msg" role="status" aria-live="polite" aria-atomic="true" hidden></div>
-<div id="lista-eventos"></div>
+<div id="lista-eventos" aria-busy="false"></div>
 </section>
 
 <script src="data/servicos.js"></script>
@@ -85,6 +86,7 @@ const SUPABASE_PUBLISHABLE_KEY='sb_publishable_tWszpsCEaIPcM3BDbqls1A_ULBnfV_H';
 const sb=supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
 let eventosCache=[];
 let filtroRenderizado=null;
+let carregamentoAtual=0;
 
 function t(v){ return v || '—'; }
 
@@ -266,17 +268,27 @@ function configurarFiltrosEventos(){
  window.addEventListener('pageshow',()=>setTimeout(sincronizarFiltroEventos,0));
 }
 function atualizarContadores(total, pendentes, liberados){
- document.getElementById('contadorTotal').textContent=String(total);
- document.getElementById('contadorPendentes').textContent=String(pendentes);
- document.getElementById('contadorLiberados').textContent=String(liberados);
-
- const totalInput=document.getElementById('filtroTotal');
- const pendentesInput=document.getElementById('filtroPendentes');
- const liberadosInput=document.getElementById('filtroLiberados');
-
- if(totalInput) totalInput.setAttribute('aria-label','Total de eventos, '+total);
- if(pendentesInput) pendentesInput.setAttribute('aria-label','Eventos pendentes, '+pendentes);
- if(liberadosInput) liberadosInput.setAttribute('aria-label','Eventos liberados, '+liberados);
+ const itens=[
+  ['Total','Total de eventos',total],
+  ['Pendentes','Eventos pendentes',pendentes],
+  ['Liberados','Eventos liberados',liberados]
+ ];
+ for(const [id,nome,valor] of itens){
+  const sufixo=valor===null?'':', '+valor;
+  const contador=document.getElementById('contador'+id);
+  const input=document.getElementById('filtro'+id);
+  if(contador.textContent!==sufixo) contador.textContent=sufixo;
+  if(input.getAttribute('aria-label')!==nome+sufixo) input.setAttribute('aria-label',nome+sufixo);
+ }
+}
+function resetarListaEventos(){
+ filtroRenderizado=null;
+ eventosCache=[];
+ document.getElementById('filtrosEventos').disabled=true;
+ atualizarContadores(null,null,null);
+ const lista=document.getElementById('lista-eventos');
+ lista.innerHTML='';
+ lista.setAttribute('aria-busy','false');
 }
 function eventosFiltrados(filtroAtual, visiveis, pendentes, liberados){
  if(filtroAtual==='todos') return visiveis;
@@ -332,31 +344,44 @@ function renderEventos(eventos){
 }
 
 async function carregarEventos(){
- filtroRenderizado=null;
- const {data}=await sb.auth.getSession();
- const session=data?.session;
-
- if(!session || !session.access_token){
-  mostrarLogin();
-  return;
- }
-
- mostrarEventos(session);
- document.getElementById('status').textContent='Carregando eventos...';
- document.getElementById('lista-eventos').innerHTML='';
+ const carregamento=++carregamentoAtual;
+ resetarListaEventos();
+ const lista=document.getElementById('lista-eventos');
 
  try{
+  const {data,error}=await sb.auth.getSession();
+  if(carregamento!==carregamentoAtual) return;
+  if(error) throw error;
+  const session=data?.session;
+  if(!session || !session.access_token){
+   mostrarLogin();
+   setMsg('status','','');
+   return;
+  }
+
+  mostrarEventos(session);
+  // Um único aviso de carregamento; os contadores só aparecem com dados confirmados.
+  setMsg('status','Carregando eventos...','');
+  lista.setAttribute('aria-busy','true');
   const r=await fetch(API+'/meus-eventos',{
    headers:{'Authorization':'Bearer '+session.access_token}
   });
   const dataEventos=await r.json();
+  if(carregamento!==carregamentoAtual) return;
 
   if(!r.ok) throw AudescErros.resposta(new Error(dataEventos.error||dataEventos.erro||'Erro ao carregar eventos.'), dataEventos, r.status);
+  if(!Array.isArray(dataEventos.eventos)) throw new Error('Resposta de eventos inválida.');
 
-  eventosCache=dataEventos.eventos||[];
+  eventosCache=dataEventos.eventos;
   renderEventos(eventosCache);
+  lista.setAttribute('aria-busy','false');
+  document.getElementById('filtrosEventos').disabled=false;
+  setMsg('status','','');
  }catch(e){
-  setMsg('status','Erro: '+(AudescErros.mensagem(e, 'não foi possível carregar eventos.')),'error');
+  if(carregamento!==carregamentoAtual) return;
+  resetarListaEventos();
+  const statusId=document.getElementById('eventosBox').hidden?'loginStatus':'status';
+  setMsg(statusId,'Erro: '+(AudescErros.mensagem(e, 'não foi possível carregar eventos.')),'error');
  }
 }
 
@@ -364,11 +389,20 @@ document.getElementById('enviarLink').addEventListener('click', enviarLink);
 configurarFiltrosEventos();
 
 document.getElementById('sair').addEventListener('click', async()=>{
- await sb.auth.signOut();
- filtroRenderizado=null;
- eventosCache=[];
- mostrarLogin();
- emailPendenteMeus='';document.getElementById('otpMeusPanel').hidden=true;document.getElementById('otpMeus').value='';setMsg('loginStatus','Sessão encerrada. Informe o e-mail para receber novo link e código.','');
+ const botao=document.getElementById('sair');
+ botao.disabled=true;
+ ++carregamentoAtual; // Uma resposta antiga não pode repor a lista depois de sair.
+ resetarListaEventos();
+ setMsg('status','Encerrando sessão...','');
+ try{
+  const resultado=await sb.auth.signOut();
+  if(resultado?.error) throw resultado.error;
+  mostrarLogin();
+  setMsg('status','','');
+  emailPendenteMeus='';document.getElementById('otpMeusPanel').hidden=true;document.getElementById('otpMeus').value='';setMsg('loginStatus','Sessão encerrada. Informe o e-mail para receber novo link e código.','');
+ }catch(e){
+  setMsg('status','Erro ao sair: '+(AudescErros.mensagem(e, 'não foi possível encerrar a sessão.')),'error');
+ }finally{botao.disabled=false;}
 });
 
 carregarEventos();
