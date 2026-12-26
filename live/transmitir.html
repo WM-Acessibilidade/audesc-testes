@@ -155,6 +155,8 @@
       <div class="actions">
         <button id="consultoriaRetomarSemConsultor" class="secondary" type="button" hidden>Retomar transmissão pública</button>
         <button id="consultoriaRetomarAudio" class="ghost" type="button" hidden>Retomar áudio</button>
+        <button id="consultoriaMicrofonePublico" class="danger" type="button" hidden>Silenciar microfone</button>
+        <button id="consultoriaSair" class="secondary" type="button" hidden>Sair da sala</button>
         <button id="muteBtn" class="danger" type="button">Silenciar microfone</button>
         <button id="endBtn" class="secondary" type="button">Encerrar transmissão</button>
       </div>
@@ -337,7 +339,6 @@
         <label for="consultoriaMicrofone">Microfone para a conversa privada</label><select id="consultoriaMicrofone"><option value="">Padrão do dispositivo</option></select>
         <label for="consultoriaVolume">Volume da escuta</label><input id="consultoriaVolume" type="range" min="0" max="100" value="100">
         <button id="consultoriaEscutar" type="button">Ativar escuta</button>
-        <button id="consultoriaSair" type="button" hidden>Sair como consultor</button>
       </section>
       </div>
     </details>
@@ -360,7 +361,7 @@
 <script src="livekit-config.js"></script>
 <script src="common.js?v=duracao-20261222"></script>
 <script src="traducao-piloto.js?v=2&erros=1"></script>
-<script src="consultoria.js?v=20261226-3"></script>
+<script src="consultoria.js?v=20261226-5"></script>
 <script>
 (function() {
   const C = window.AudescLiveCommon;
@@ -1368,7 +1369,7 @@
       const identificado=await resposta.json();if(!resposta.ok)throw new Error(identificado.error||'Senha ou sala inválida.');perfilConsultor=identificado.papel==='consultor';
     }
     if(perfilConsultor){
-      const j=await AudescConsultoria.iniciar({sala:roomCode,nome:transmitterName,papel:'consultor',senha:eventPassword,aoMensagem:addMessage,aoEstado:updateReceiverList,aoAlerta:playMessageBeep,aoAnunciarMensagem:anunciarMensagemRecebida});
+      const j=await AudescConsultoria.iniciar({sala:roomCode,nome:transmitterName,papel:'consultor',senha:eventPassword,aoMensagem:addMessage,aoEstado:updateReceiverList,aoAlerta:playMessageBeep,aoAnunciarMensagem:anunciarMensagemRecebida,aoConfirmarEncerramento:()=>confirmarAcao('Deseja encerrar a transmissão e disponibilizar a avaliação aos ouvintes elegíveis?','Encerrar transmissão')});
       room=j.publica;activeSession=true;eventName=j.evento||eventName;
       room.on('participantConnected',updateReceiverList);room.on('participantDisconnected',updateReceiverList);
       document.getElementById('eventBadge').textContent='Evento: '+eventName;
@@ -1515,7 +1516,7 @@
     await carregarLimiteOuvintes();
     if(tokenData.consultoria_habilitada){
       let ganhoAntes=1;
-      await AudescConsultoria.iniciar({sala:roomCode,nome:transmitterName,papel:'audiodescritor',senha:eventPassword,token:tokenData.token,publica:room,aoMensagem:addMessage,aoEstado:updateReceiverList,aoAlerta:playMessageBeep,aoAnunciarMensagem:anunciarMensagemRecebida,
+      await AudescConsultoria.iniciar({sala:roomCode,nome:transmitterName,papel:'audiodescritor',senha:eventPassword,token:tokenData.token,publica:room,aoMensagem:addMessage,aoEstado:updateReceiverList,aoAlerta:playMessageBeep,aoAnunciarMensagem:anunciarMensagemRecebida,aoConfirmarEncerramento:()=>confirmarAcao('Deseja encerrar a transmissão e disponibilizar a avaliação aos ouvintes elegíveis?','Encerrar transmissão'),
         aoPausar:async()=>{ganhoAntes=micGainNode?.gain?.value??1;cleanupAudioSources(false);},
         aoRetomar:async()=>{await publishConfiguredAudio();if(micGainNode)micGainNode.gain.value=ganhoAntes;}});
     }

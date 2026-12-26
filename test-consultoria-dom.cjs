@@ -18,9 +18,9 @@ function tela(papel,modo='publico',co=true){
  window.AUDESC_CONFIG={tokenEndpoint:'https://api-ficticia.invalid/token',livekitUrl:'wss://midia-ficticia.invalid'};window.LivekitClient={Room};window.setTimeout=fn=>{fn();return 1;};window.addEventListener=()=>{};
  const ctx={window,document,fetch,navigator:{mediaDevices:{enumerateDevices:async()=>[]}},sessionStorage:store,localStorage:store,TextEncoder,TextDecoder,URL,console,setTimeout:window.setTimeout,setInterval:fn=>{timers.push(fn);return timers.length;},clearInterval:()=>{},Option:function(text,value){const o=document.createElement('option');o.textContent=text;o.value=value;return o;}};
  vm.createContext(ctx);for(const file of ['common.js','consultoria.js'])vm.runInContext(fs.readFileSync(__dirname+'/live/'+file,'utf8'),ctx);
- const publico=new Room();let retomadas=0,pausas=0;
- const iniciar=()=>window.AudescConsultoria.iniciar({sala:'sala-ficticia',papel,nome:'Pessoa fictícia',senha:'CABC23',token:'ficticio',...(papel==='audiodescritor'?{publica:publico}:{}),aoMensagem:()=>{},aoAnunciarMensagem:(from,text)=>{if(document.getElementById('announceReceivedMessages').checked)calls.push({anuncio:from+': '+text});},aoPausar:async()=>pausas++,aoRetomar:async()=>retomadas++});
- return {iniciar,el:id=>document.getElementById(id),document,estado,calls,timers,rooms,get retomadas(){return retomadas;},get pausas(){return pausas;}};
+ const publico=new Room();let retomadas=0,pausas=0,confirmar=false;
+ const iniciar=()=>window.AudescConsultoria.iniciar({sala:'sala-ficticia',papel,nome:'Pessoa fictícia',senha:'CABC23',token:'ficticio',...(papel==='audiodescritor'?{publica:publico}:{}),aoMensagem:()=>{},aoConfirmarEncerramento:async()=>confirmar,aoAnunciarMensagem:(from,text)=>{if(document.getElementById('announceReceivedMessages').checked)calls.push({anuncio:from+': '+text});},aoPausar:async()=>pausas++,aoRetomar:async()=>retomadas++});
+ return {iniciar,confirmar:v=>confirmar=v,el:id=>document.getElementById(id),document,estado,calls,timers,rooms,get retomadas(){return retomadas;},get pausas(){return pausas;}};
 }
 test('painel do consultor: controles próprios, cópia de links, nome seguro e texto reservado',async()=>{
  const t=tela('consultor');await t.iniciar();
@@ -57,4 +57,12 @@ test('texto privado recebido usa anúncio compartilhado nos dois perfis, sem mov
 
 test('painel segue presença do consultor; sua saída não retoma o público e mantém retomada manual disponível',async()=>{
  const t=tela('audiodescritor','publico',false);await t.iniciar();assert.equal(t.el('consultoriaPanel').hidden,true);t.estado.consultor={nome:'Consultor fictício',identity:'priv-co',publicIdentity:'pub-co'};await t.timers[0]();assert.equal(t.el('consultoriaPanel').hidden,false);t.estado.consultor=null;t.estado.modo='interrompido';await t.timers[0]();assert.equal(t.el('consultoriaPanel').hidden,true);assert.equal(t.retomadas,0);assert.equal(t.el('consultoriaRetomarSemConsultor').hidden,false);await t.el('consultoriaRetomarSemConsultor').onclick();assert.equal(t.estado.modo,'publico');assert.equal(t.el('consultoriaRetomarSemConsultor').hidden,true);
+});
+
+test('consultor troca escuta por microfone ao transmitir e conserva silêncio nas atualizações',async()=>{
+ const t=tela('consultor');await t.iniciar();assert.equal(t.el('consultoriaSair').hidden,false);assert.equal(t.el('consultoriaSair').parentElement,t.el('consultoriaRetomarAudio').parentElement);assert.equal(t.el('consultoriaMicrofonePublico').hidden,true);t.estado.modo='consultor_transmitindo';await t.timers[0]();assert.equal(t.el('consultoriaRetomarAudio').hidden,true);assert.equal(t.el('consultoriaMicrofonePublico').hidden,false);await t.el('consultoriaMicrofonePublico').onclick();assert.equal(t.el('consultoriaMicrofonePublico').textContent,'Ativar microfone');const antes=t.calls.length;await t.timers[0]();assert.equal(t.calls.slice(antes).some(x=>x.token==='publica'&&x.mic===true),false);await t.el('consultoriaMicrofonePublico').onclick();assert.equal(t.calls.findLast(x=>x.token==='publica').mic,true);t.estado.modo='publico';await t.timers[0]();assert.equal(t.el('consultoriaRetomarAudio').hidden,false);assert.equal(t.el('consultoriaMicrofonePublico').hidden,true);
+});
+
+test('consultor só oferece encerramento quando responsável e exige confirmação',async()=>{
+ const t=tela('consultor');await t.iniciar();assert.equal(t.el('consultoriaSair').textContent,'Sair da sala');t.estado.modo='consultor_transmitindo';await t.timers[0]();assert.equal(t.el('consultoriaSair').textContent,'Encerrar transmissão');await t.el('consultoriaSair').onclick();assert.equal(t.calls.some(x=>x.body?.acao==='finalizar_evento'),false);t.confirmar(true);await t.el('consultoriaSair').onclick();assert.equal(t.calls.filter(x=>x.body?.acao==='finalizar_evento').length,1);assert.equal(t.calls.some(x=>x.body?.acao==='sair'),false);
 });
