@@ -110,14 +110,14 @@
   <div id="receivedMessageAnnouncement" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
   <section id="step-form" class="screen-step active">
     <section class="panel">
-      <h2>Entrar como audiodescritor</h2>
+      <h2>Entrar como audiodescritor ou consultor</h2>
       <div class="grid two">
         <label class="field">
           <span>Nome do evento (opcional)</span>
           <input id="eventName" type="text">
         </label>
         <label class="field">
-          <span>Nome do audiodescritor(a) (opcional)</span>
+          <span>Seu nome (opcional)</span>
           <input id="transmitterName" type="text">
         </label>
         <label class="field">
@@ -125,7 +125,7 @@
           <input id="existingRoomCode" type="text" required aria-required="true">
         </label>
         <label class="field">
-          <span>Senha da transmissão</span>
+          <span>Senha de acesso: R + 5 caracteres para audiodescritor ou C + 5 para consultor (senhas anteriores continuam válidas)</span>
           <input id="eventPassword" type="password" required aria-required="true">
         </label>
       </div>
@@ -160,6 +160,36 @@
       <div id="transmissionTimeStatus" class="status">Janela de transmissão: aguardando verificação.</div>
     </section>
 
+    <section id="consultoriaPanel" class="panel" hidden aria-labelledby="consultoriaTitulo">
+      <h2 id="consultoriaTitulo">Conversa privada da equipe</h2>
+      <p id="consultoriaModo">Verificando o modo de áudio.</p>
+      <div class="actions">
+        <button id="consultoriaAbrir" type="button">Abrir conversa privada com o consultor</button>
+        <button id="consultoriaPublica" type="button">Solicitar conversa pública</button>
+        <button id="consultoriaSubstituir" type="button" hidden>Passar temporariamente a transmissão ao consultor</button>
+        <button id="consultoriaAssumir" type="button" hidden>Assumir transmissão pública</button>
+        <button id="consultoriaRetomar" type="button" hidden>Retomar em conversa pública</button>
+        <button id="consultoriaAceitar" type="button" hidden>Aceitar conversa por voz</button>
+        <button id="consultoriaRecusar" type="button" hidden>Recusar conversa por voz</button>
+        <button id="consultoriaEncerrar" type="button" hidden>Encerrar conversa e retomar transmissão pública</button>
+        <button id="consultoriaMicRetry" type="button" hidden>Ativar meu microfone</button>
+      </div>
+      <div id="consultoriaStatus" class="status" role="status" aria-live="polite"></div>
+      <div id="consultoriaMensagens" aria-label="Mensagens privadas da equipe"></div>
+      <form id="consultoriaTextoForm">
+        <label for="consultoriaTexto">Mensagem privada para o outro profissional da equipe</label>
+        <textarea id="consultoriaTexto" maxlength="4000" required></textarea>
+        <button type="submit">Enviar mensagem privada à equipe</button>
+      </form>
+      <details><summary>Configurações da escuta e da conversa privada</summary>
+        <label id="consultoriaQueda"><input id="consultoriaAutorizarQueda" type="checkbox" checked> Permitir que o consultor assuma a transmissão em caso de queda da minha conexão (nos modos público e privado)</label>
+        <label id="consultoriaPreferencia"><input id="consultoriaExigirAceite" type="checkbox"> Pedir minha autorização antes de abrir conversa por áudio</label>
+        <label for="consultoriaMicrofone">Microfone para a conversa privada</label><select id="consultoriaMicrofone"><option value="">Padrão do dispositivo</option></select>
+        <label for="consultoriaVolume">Volume da escuta</label><input id="consultoriaVolume" type="range" min="0" max="100" value="100">
+        <button id="consultoriaEscutar" type="button">Ativar escuta</button>
+        <button id="consultoriaSair" type="button" hidden>Sair como consultor</button>
+      </details>
+    </section>
     <details class="collapse" id="participantsDetails">
       <summary id="participantsSummary">Ouvintes na sala (0)</summary>
       <div class="collapse-body">
@@ -216,7 +246,7 @@
         </label>
         <p class="hint">Ao marcar esta opção, os ouvintes serão avisados da indisponibilidade do audiodescritor para interagir com mensagens no momento.</p>
 
-        <hr aria-hidden="true">
+        <div id="transmissionSettings"><hr aria-hidden="true">
         <section aria-labelledby="translationPilotTitle">
           <h3 id="translationPilotTitle">Tradução automática — piloto</h3>
           <p class="hint">Somente testes com conteúdo fictício. O áudio será processado pelo Google e poderá ser usado para melhorar seus produtos. Pode haver erros e atraso. Cada canal tem duração máxima de 15 minutos.</p>
@@ -299,7 +329,7 @@
 
         <hr aria-hidden="true">
         <h3>Diagnóstico da transmissão</h3>
-        <div id="diagnosticBox" class="status">recursos de transmissão ainda não carregados.</div>
+        <div id="diagnosticBox" class="status">recursos de transmissão ainda não carregados.</div></div>
       </div>
     </details>
 
@@ -321,6 +351,7 @@
 <script src="livekit-config.js"></script>
 <script src="common.js?v=duracao-20261222"></script>
 <script src="traducao-piloto.js?v=2&erros=1"></script>
+<script src="consultoria.js?v=1"></script>
 <script>
 (function() {
   const C = window.AudescLiveCommon;
@@ -536,6 +567,7 @@
     if (blockCheckbox) {
       blockCheckbox.addEventListener('change', async () => {
         messagesBlocked = blockCheckbox.checked;
+        if(window.AudescConsultoria?.ativo()){await AudescConsultoria.disponibilidade(messagesBlocked);return;}
         if (messagesBlocked) {
           await broadcastPayload({
             type: 'messages-blocked-state',
@@ -1189,7 +1221,7 @@
     if (!room) return;
     const list = [];
     room.remoteParticipants.forEach(p => {
-      if (!ehMonitorAdministrativo(p.identity)) list.push(p.identity);
+      if (!ehMonitorAdministrativo(p.identity) && !window.AudescConsultoria?.ehEquipe(p.identity)) list.push(p.identity);
     });
     receiverList = list.sort();
     if (!Array.isArray(selectedReceiver)) selectedReceiver = [];
@@ -1312,6 +1344,7 @@
   }
 
   async function broadcastPayload(payload, targetNames) {
+    if(window.AudescConsultoria?.ativo() && ['request-feedback','help-response'].includes(payload.type)){await AudescConsultoria.enviarOuvintes(payload,targetNames);return;}
     if (!room || !room.localParticipant) return;
     try {
       const opts = { reliable: true };
@@ -1320,6 +1353,20 @@
     } catch (e) {}
   }
   async function setupRoomConnection(reconnect=false) {
+    let perfilConsultor=false;
+    if(/^C[A-Z0-9]{5}$/i.test(eventPassword)){
+      const resposta=await fetch(EVENTS_API_URL+'/consultoria/identificar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sala:roomCode,senha:eventPassword})});
+      const identificado=await resposta.json();if(!resposta.ok)throw new Error(identificado.error||'Senha ou sala inválida.');perfilConsultor=identificado.papel==='consultor';
+    }
+    if(perfilConsultor){
+      const j=await AudescConsultoria.iniciar({sala:roomCode,nome:transmitterName,papel:'consultor',senha:eventPassword,aoMensagem:addMessage,aoEstado:updateReceiverList,aoAlerta:playMessageBeep});
+      room=j.publica;activeSession=true;eventName=j.evento||eventName;
+      room.on('participantConnected',updateReceiverList);room.on('participantDisconnected',updateReceiverList);
+      document.getElementById('eventBadge').textContent='Evento: '+eventName;
+      C.setText('roomCodeBox',roomCode);C.setText('receiverLinkBox',C.montarLinkReceptor(roomCode));
+      C.switchStep('step-room');updateReceiverList();C.setStatus('transmitterStatus','Status: consultor conectado.','success');return;
+    }
+
     if(!reconnect) limparEstadoVisualAvaliacaoInstantanea();
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       C.setStatus('transmitterStatus', 'Status: este navegador não oferece acesso a dispositivos de áudio.', 'warning');
@@ -1360,6 +1407,7 @@
       const fromIdentity = participant ? participant.identity : '';
       if (ehMonitorAdministrativo(fromIdentity)) return;
       const msg = C.decodePayload(payload); if (!msg) return;
+      if(!participant && msg.type==='consultoria-ouvinte'){addMessage(msg.from,msg.text);return;}
       // receiver-hello informa o nome humano; a identidade técnica continua sendo usada
       // para seleção e mensagens direcionadas.
       if (msg.type === 'receiver-hello' && fromIdentity) {
@@ -1456,7 +1504,13 @@
       await waitForTransmitterCheck(600);
     }
     await carregarLimiteOuvintes();
-    await publishConfiguredAudio({ forceMicrophoneOnly: true });
+    if(tokenData.consultoria_habilitada){
+      let ganhoAntes=1;
+      await AudescConsultoria.iniciar({sala:roomCode,nome:transmitterName,papel:'audiodescritor',senha:eventPassword,token:tokenData.token,publica:room,aoMensagem:addMessage,aoEstado:updateReceiverList,aoAlerta:playMessageBeep,
+        aoPausar:async()=>{ganhoAntes=micGainNode?.gain?.value??1;cleanupAudioSources(false);},
+        aoRetomar:async()=>{await publishConfiguredAudio();if(micGainNode)micGainNode.gain.value=ganhoAntes;}});
+    }
+    if(!AudescConsultoria.ativo()||AudescConsultoria.modo()==='publico')await publishConfiguredAudio({ forceMicrophoneOnly: true });
     updateReceiverList();
     verificarLimiteOuvintes();
     broadcastPayload({ type:'transmitter-info', transmitterName, eventName, roomCode, messagesBlocked });
@@ -1590,6 +1644,7 @@
   document.getElementById('endBtn').addEventListener('click', async () => {
     const ok = await confirmarAcao('Deseja encerrar a transmissão e disponibilizar a avaliação aos ouvintes elegíveis?', 'Encerrar transmissão'); if(!ok)return;
     try{const r=await fetch(EVENTS_API_URL+'/salas/'+encodeURIComponent(roomCode)+'/encerrar-transmissao',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({senha:eventPassword})});const j=await r.json();if(!r.ok)throw AudescErros.resposta(new Error(j.error), j, r.status);broadcastPayload({type:'transmission-ended',evaluationAvailable:j.avaliacao_ativa,expiresAt:j.expira_em});C.setStatus('transmitterStatus','Transmissão encerrada. Avaliação disponibilizada a '+j.elegiveis+' ouvinte(s) elegível(is) por '+j.prazo_minutos+' minutos.','success');}catch(e){C.setStatus('transmitterStatus','A transmissão foi encerrada, mas houve falha ao preparar a avaliação: '+AudescErros.mensagem(e),'warning');}
+    if(window.AudescConsultoria?.ativo())await AudescConsultoria.finalizarEvento();
     translationPilot.stop();
     // Encerra completamente a sessão local e retorna à tela inicial,
     // mantendo o mesmo comportamento do encerramento automático.

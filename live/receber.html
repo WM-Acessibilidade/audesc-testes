@@ -141,6 +141,7 @@
 <script src="/data/mensagens-erros.js?v=1"></script>
 <script src="livekit-config.js"></script>
 <script src="common.js?v=duracao-20261222"></script>
+<script src="consultoria-receptor.js?v=1"></script>
 <script src="traducao-piloto.js?v=2&erros=1"></script>
 <script>
 (function() {
@@ -550,6 +551,7 @@
   }
 
   function trySendListenerMessage(payload, localText) {
+    if(window.AudescConsultoriaOuvinte?.ativo()){AudescConsultoriaOuvinte.enviar(payload);return;}
     if (messagesBlocked) {
       notifyMessagesBlocked();
       return;
@@ -776,6 +778,7 @@
           });
           room.on('dataReceived', (payload, participant) => {
             const msg = C.decodePayload(payload); if (!msg) return;
+            if(!participant&&msg.type==='consultoria-resposta'){addMessage(msg.from,msg.text);return;}
             if (msg.type === 'listener-limit-exceeded') {
               C.setStatus('receiverStatus2', 'Status: a sala atingiu o número máximo de ouvintes permitido para este evento.', 'warning');
               C.setStatus('receiverStatus', 'Status: entrada não permitida. Limite de ouvintes atingido.', 'warning');
@@ -821,6 +824,7 @@
           });
           room.on('disconnected', () => { pararMonitoramentoJanelaTransmissao(); clearInterval(participationTimer); registrarSaida(); C.setStatus('receiverStatus2', 'Status: conexão encerrada.', 'warning'); });
           await room.connect(C.livekitUrl, tokenData.token);
+          if(tokenData.consultoria_habilitada)AudescConsultoriaOuvinte.iniciar(roomCode,tokenData.token,receiverName,addMessage);
           if (typeof room.startAudio === 'function') {
             try { await room.startAudio(); } catch (e) {}
           }

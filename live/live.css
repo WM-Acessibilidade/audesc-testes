@@ -32,6 +32,7 @@ audio{width:100%}.hint,small{color:var(--muted)}
 .inline-title{font-size:1rem;font-weight:700;margin-bottom:6px}
 .badge{display:inline-block;padding:6px 10px;border-radius:999px;background:#eef2fa;color:#1f3c88;font-weight:700;font-size:.9rem}
 .meta-line{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+[hidden]{display:none!important}
 @media (min-width:720px){.grid.two{grid-template-columns:1fr 1fr}.grid.three{grid-template-columns:1fr 1fr 1fr}}
 
 
