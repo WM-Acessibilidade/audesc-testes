@@ -160,29 +160,7 @@
       <div id="transmissionTimeStatus" class="status">Janela de transmissão: aguardando verificação.</div>
     </section>
 
-    <section id="consultoriaPanel" class="panel" hidden aria-labelledby="consultoriaTitulo">
-      <h2 id="consultoriaTitulo">Conversa privada da equipe</h2>
-      <p id="consultoriaModo">Verificando o modo de áudio.</p>
-      <div class="actions">
-        <button id="consultoriaAbrir" type="button">Abrir conversa privada com o consultor</button>
-        <button id="consultoriaPublica" type="button">Solicitar conversa pública</button>
-        <button id="consultoriaSubstituir" type="button" hidden>Passar temporariamente a transmissão ao consultor</button>
-        <button id="consultoriaAssumir" type="button" hidden>Assumir transmissão pública</button>
-        <button id="consultoriaRetomar" type="button" hidden>Retomar em conversa pública</button>
-        <button id="consultoriaAceitar" type="button" hidden>Aceitar conversa por voz</button>
-        <button id="consultoriaRecusar" type="button" hidden>Recusar conversa por voz</button>
-        <button id="consultoriaEncerrar" type="button" hidden>Encerrar conversa e retomar transmissão pública</button>
-        <button id="consultoriaMicRetry" type="button" hidden>Ativar meu microfone</button>
-      </div>
-      <div id="consultoriaStatus" class="status" role="status" aria-live="polite"></div>
-      <div id="consultoriaMensagens" aria-label="Mensagens privadas da equipe"></div>
-      <form id="consultoriaTextoForm">
-        <label for="consultoriaTexto">Mensagem privada para o outro profissional da equipe</label>
-        <textarea id="consultoriaTexto" maxlength="4000" required></textarea>
-        <button type="submit">Enviar mensagem privada à equipe</button>
-      </form>
 
-    </section>
     <details class="collapse" id="participantsDetails">
       <summary id="participantsSummary">Ouvintes na sala (0)</summary>
       <div class="collapse-body">
@@ -214,6 +192,32 @@
           Ocultar avaliação
         </button>
         <div id="messagesBox" class="listbox">Nenhuma mensagem recebida ainda.</div>
+      </div>
+    </details>
+
+    <details id="consultoriaPanel" class="collapse" hidden>
+      <summary id="consultoriaTitulo">Comunicação entre audiodescritor e consultor</summary>
+      <div class="collapse-body">
+      <p id="consultoriaModo">Verificando o modo de áudio.</p>
+      <div class="actions">
+        <button id="consultoriaAbrir" type="button">Abrir conversa privada com o consultor</button>
+        <button id="consultoriaPublica" type="button">Solicitar conversa pública</button>
+        <button id="consultoriaSubstituir" type="button" hidden>Passar temporariamente a transmissão ao consultor</button>
+        <button id="consultoriaAssumir" type="button" hidden>Assumir transmissão pública</button>
+        <button id="consultoriaRetomar" type="button" hidden>Retomar em conversa pública</button>
+        <button id="consultoriaAceitar" type="button" hidden>Aceitar conversa por voz</button>
+        <button id="consultoriaRecusar" type="button" hidden>Recusar conversa por voz</button>
+        <button id="consultoriaEncerrar" type="button" hidden>Encerrar conversa e retomar transmissão pública</button>
+        <button id="consultoriaMicRetry" type="button" hidden>Ativar meu microfone</button>
+      </div>
+      <div id="consultoriaStatus" class="status" role="status" aria-live="polite"></div>
+      <div id="consultoriaMensagens" aria-label="Mensagens privadas da equipe"></div>
+      <form id="consultoriaTextoForm">
+        <label for="consultoriaTexto">Mensagem privada para o outro profissional da equipe</label>
+        <textarea id="consultoriaTexto" maxlength="4000" required></textarea>
+        <button type="submit">Enviar mensagem privada à equipe</button>
+      </form>
+
       </div>
     </details>
 
