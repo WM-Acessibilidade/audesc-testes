@@ -692,9 +692,76 @@ async function enviarImagemEventoCadastro(eventoId){
 }
 configurarImagemCadastro();
 
+
+ // Mensagens de validade do HTML5 são dependentes do idioma do navegador.
+ // Usamos a mesma ValidityState, sem customValidity persistente, e apresentamos
+ // uma única orientação em português por tentativa, com foco e descrição.
+ function mensagemValidacaoNativaCadastro(campo){
+  const v=campo.validity;
+  const nome=(campo.labels?.[0]?.textContent||campo.getAttribute('aria-label')||'campo').trim();
+  const rotulo='"'+nome+'"';
+  if(v.valueMissing){
+   if(campo.type==='datetime-local') return 'Preencha a data e o horário completos do evento.';
+   return campo.tagName==='SELECT' ? 'Selecione uma opção em '+rotulo+'.' : 'Preencha o campo '+rotulo+'.';
+  }
+  if(v.typeMismatch && campo.type==='url') return 'Informe um endereço de site válido em '+rotulo+', por exemplo, https://exemplo.com.';
+  if(v.typeMismatch && campo.type==='email') return 'Informe um e-mail válido em '+rotulo+'.';
+  if(v.tooShort) return 'O campo '+rotulo+' deve ter pelo menos '+campo.minLength+' caracteres.';
+  if(v.tooLong) return 'O campo '+rotulo+' não pode ultrapassar '+campo.maxLength+' caracteres.';
+  if(v.badInput && campo.type==='datetime-local') return 'Preencha a data e o horário completos do evento.';
+  if(v.rangeUnderflow) return 'O valor de '+rotulo+' deve ser maior ou igual a '+campo.min+'.';
+  if(v.rangeOverflow) return 'O valor de '+rotulo+' deve ser menor ou igual a '+campo.max+'.';
+  if(v.stepMismatch) return 'Informe um valor válido para '+rotulo+', respeitando os intervalos permitidos.';
+  if(v.patternMismatch) return 'Confira o formato solicitado para '+rotulo+'.';
+  return 'Confira o preenchimento do campo '+rotulo+'.';
+ }
+ function prepararValidacaoNativaCadastro(form){
+  const status=document.getElementById('status');
+  let erro=null;
+  function limparErro(){
+   if(!erro) return;
+   const {campo,mensagem,descricaoAnterior,invalidoAnterior}=erro;
+   // Restaura somente os atributos que esta validação acrescentou.
+   if(descricaoAnterior===null) campo.removeAttribute('aria-describedby'); else campo.setAttribute('aria-describedby',descricaoAnterior);
+   if(invalidoAnterior===null) campo.removeAttribute('aria-invalid'); else campo.setAttribute('aria-invalid',invalidoAnterior);
+   if(status.textContent===mensagem){status.textContent='';status.className='status';}
+   erro=null;
+  }
+  function reavaliarErro(){
+   if(erro&&(status.textContent!==erro.mensagem||!erro.campo.willValidate||erro.campo.validity.valid||mensagemValidacaoNativaCadastro(erro.campo)!==erro.mensagem)) limparErro();
+  }
+  for(const nomeEvento of ['input','change']){
+   form.addEventListener(nomeEvento,e=>{if(erro&&e.target===erro.campo) limparErro(); else reavaliarErro();});
+  }
+  // Regras de país, modalidade e serviço alteram campos/limites dinamicamente.
+  const observador=new MutationObserver(reavaliarErro);
+  observador.observe(form,{subtree:true,childList:true,attributes:true,attributeFilter:['required','disabled','minlength','maxlength','min','max','step','pattern','type']});
+  form.addEventListener('reset',limparErro);
+  function validar(){
+   limparErro();
+   const campo=Array.from(form.elements).find(el=>el.willValidate&&el.validity&&!el.validity.valid);
+   if(!campo) return true;
+   const mensagem=mensagemValidacaoNativaCadastro(campo);
+   erro={campo,mensagem,descricaoAnterior:campo.getAttribute('aria-describedby'),invalidoAnterior:campo.getAttribute('aria-invalid')};
+   const ids=new Set((erro.descricaoAnterior||'').split(/\s+/).filter(Boolean));ids.add(status.id);
+   campo.setAttribute('aria-describedby',[...ids].join(' '));
+   campo.setAttribute('aria-invalid','true');
+   setStatus('status',mensagem,'error');
+   campo.focus();
+   if(document.activeElement!==campo) status.focus();
+   return false;
+  }
+  // Desabilita somente a apresentação nativa; a verificação acima continua
+  // usando as restrições HTML, inclusive os limites configuráveis.
+  form.noValidate=true;
+  return {validar};
+ }
+ const validacaoNativaCadastro=prepararValidacaoNativaCadastro(document.getElementById('eventoForm'));
+
 document.getElementById('eventoForm').onsubmit=async(e)=>{
  e.preventDefault();
  const form=e.target;
+ if(!validacaoNativaCadastro.validar()) return;
  const {data:sessionData}=await sb.auth.getSession();
  const session=sessionData?.session;
  if(!session){accessToken='';await sb.auth.signOut();showEmailStep('Sessão não encontrada. Confirme novamente seu e-mail antes de enviar o evento.','error');return}
