@@ -20,6 +20,7 @@ button,.button-link{display:inline-block;margin:8px 8px 0 0;padding:10px 14px;bo
 <h1>Meu evento</h1>
 <div id="status" class="msg" role="status" aria-live="polite">Carregando evento...</div>
 <div id="conteudo"></div>
+<section id="consultoriaCredencial" class="card" hidden><h2>Acesso do consultor</h2><p>Repasse esta senha somente ao consultor da transmissão.</p><p id="consultoriaSenha"></p><button id="consultoriaCopiarSenha" type="button">Copiar senha do consultor</button><p id="consultoriaSenhaStatus" role="status" aria-live="polite"></p></section>
 <script src="data/paises-unidades.js"></script>
 <script src="data/paises-disponiveis.js"></script>
 <script src="data/servicos.js"></script>
@@ -99,7 +100,14 @@ function mensagemAgendaAntesDePagar(ev){
 async function sessao(){const {data}=await sb.auth.getSession();const s=data?.session;if(!s?.access_token)throw new Error('Sessão inválida. Acesse novamente por Meus eventos.');return s}
 async function carregarConfiguracaoFormulario(){try{const r=await fetch(API+'/formulario-config');const j=await r.json();if(r.ok&&j.config)FORMULARIO_CONFIG=j.config;}catch(e){console.warn('Não foi possível carregar configuração do formulário.',e)}}
 async function carregarPaisesCentraisMeuEvento(){try{const r=await fetch(API+'/paises-disponiveis');const j=await r.json().catch(()=>({}));if(r.ok&&Array.isArray(j.paises))PAISES_CENTRAIS_MEU_EVENTO=j.paises.filter(p=>p.habilitado!==false)}catch(e){console.warn('Não foi possível carregar países disponíveis.',e)}}
-async function carregar(){try{await Promise.all([carregarConfiguracaoFormulario(),carregarPaisesCentraisMeuEvento()]);const id=idEvento();if(!id){setMsg('Evento não informado.','error');return}const s=await sessao();const r=await fetch(API+'/meus-eventos/'+encodeURIComponent(id),{headers:{Authorization:'Bearer '+s.access_token}});const j=await r.json();if(!r.ok)throw AudescErros.resposta(new Error(j.error||'Erro ao carregar evento.'), j, r.status);eventoAtual=j.evento;render();setMsg('Evento carregado.','success')}catch(e){setMsg('Erro: '+(AudescErros.mensagem(e, 'não foi possível carregar.')),'error')}}
+async function carregarSenhaConsultor(token){
+ const area=document.getElementById('consultoriaCredencial');area.hidden=true;
+ if(!eventoAtual?.sala_codigo||!eventoAtual?.senha_transmissor)return;
+ try{const r=await fetch(API+'/eventos/'+encodeURIComponent(eventoAtual.id)+'/consultoria',{headers:{Authorization:'Bearer '+token},cache:'no-store'});const j=await r.json();if(!r.ok)return;
+ document.getElementById('consultoriaSenha').textContent='Senha do consultor: '+j.senha_consultor;area.hidden=false;
+ document.getElementById('consultoriaCopiarSenha').onclick=async()=>{try{await navigator.clipboard.writeText(j.senha_consultor);document.getElementById('consultoriaSenhaStatus').textContent='Senha copiada.';}catch{document.getElementById('consultoriaSenhaStatus').textContent='Não foi possível copiar automaticamente. A senha está disponível acima.';}};
+ }catch{}}
+async function carregar(){try{await Promise.all([carregarConfiguracaoFormulario(),carregarPaisesCentraisMeuEvento()]);const id=idEvento();if(!id){setMsg('Evento não informado.','error');return}const s=await sessao();const r=await fetch(API+'/meus-eventos/'+encodeURIComponent(id),{headers:{Authorization:'Bearer '+s.access_token}});const j=await r.json();if(!r.ok)throw AudescErros.resposta(new Error(j.error||'Erro ao carregar evento.'), j, r.status);eventoAtual=j.evento;render();carregarSenhaConsultor(s.access_token);setMsg('Evento carregado.','success')}catch(e){setMsg('Erro: '+(AudescErros.mensagem(e, 'não foi possível carregar.')),'error')}}
 function textoSelecionado(select){if(!select||select.disabled)return '';const opt=select.options[select.selectedIndex];return opt?opt.textContent.replace(/\s*\([^)]*\)\s*$/,'').trim():''}
 function codigoPaisISO(pais){return window.AUDESC_CONFIG?.localizacao.getCodigoPais(pais)||''}
 function codigoUnidadeLocal(pais,uf,ufTexto){return window.AUDESC_CONFIG?.localizacao.getCodigoUnidade(pais,uf,ufTexto)||uf||''}
