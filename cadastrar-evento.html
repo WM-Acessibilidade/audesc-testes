@@ -73,7 +73,7 @@ button.secondary{background:#555}button[disabled]{opacity:.55}.status{margin-top
 </div>
 
 <div class="grid">
-<div><label for="data_evento">Data e horário do evento</label><input id="data_evento" name="data_evento" type="datetime-local" aria-describedby="data_evento_ajuda"><p id="data_evento_ajuda" class="small">Preencha a data e o horário completos. Confira ambos antes de enviar.</p></div>
+<div id="dataEventoBox"><label for="data_evento">Data e horário do evento</label><input id="data_evento" name="data_evento" type="datetime-local" aria-describedby="data_evento_ajuda"><p id="data_evento_ajuda" class="small">Preencha a data e o horário completos. Confira ambos antes de enviar.</p></div>
 <div id="duracaoBox"><label for="duracao_horas">Duração do serviço</label><select id="duracao_horas" name="duracao_horas"><option value="1">1 hora</option><option value="2" selected>2 horas</option><option value="3">3 horas</option><option value="4">4 horas</option><option value="5">5 horas</option><option value="6">6 horas</option><option value="7">7 horas</option><option value="8">8 horas</option></select></div>
 <div id="ouvintesBox"><label for="max_ouvintes">Quantidade máxima de ouvintes</label><select id="max_ouvintes" name="max_ouvintes">
 <option value="10">10 ouvintes</option>
@@ -761,6 +761,8 @@ configurarImagemCadastro();
 document.getElementById('eventoForm').onsubmit=async(e)=>{
  e.preventDefault();
  const form=e.target;
+ const cfgData=camposConfigFormulario().data_evento||{visivel:true,obrigatorio:false};
+ setCampoVisivel('data_evento',cfgData.visivel!==false,!!cfgData.obrigatorio);
  if(!validacaoNativaCadastro.validar()) return;
  const {data:sessionData}=await sb.auth.getSession();
  const session=sessionData?.session;
@@ -833,7 +835,7 @@ function mensagemConfirmacaoCadastro(resposta){
 function aplicarRegrasServicoNoPayload(data){
  const campos = typeof CAMPOS_FORMULARIO !== 'undefined' ? CAMPOS_FORMULARIO : ['tipo_evento','divulgar_acesso_ouvintes','duracao_horas','max_ouvintes'];
  for(const id of campos){
-  if(id==='abrangencia_divulgacao'||id==='paises_divulgacao') continue;
+  if(id==='abrangencia_divulgacao'||id==='paises_divulgacao'||(id==='data_evento'&&dataObrigatoriaPorAgenda())) continue;
   const regra = typeof regraCampoServicoAtual === 'function' ? regraCampoServicoAtual(id) : null;
   if(!regra) continue;
   if(regra.comportamento === 'fixo') data[id] = regra.valor ?? '';
@@ -878,6 +880,7 @@ function regrasServicoFormulario(){
  return Object.assign({}, base, regra);
 }
 function servicosSelecionadosFormulario(){return [...document.querySelectorAll('input[name="servicos_solicitados"]:checked')].map(el=>el.value);}
+function dataObrigatoriaPorAgenda(){return servicosSelecionadosFormulario().some(c=>window.AUDESC_CONFIG?.servicos.requerAgenda(c)||['somente_audiodescritor','somente_consultor','audesc_com_audiodescritor'].includes(c));}
 function regraCampoServicoAtual(id){
  const regras=regrasServicoFormulario();
  const selecionados=servicosSelecionadosFormulario();
@@ -938,14 +941,23 @@ function validarLimitesAntesDeEnviar(){
 function setCampoVisivel(id, visivel, obrigatorio){
  // A abrangência e os países acompanham a modalidade exigida pela validação do cadastro.
  if(id==='abrangencia_divulgacao'||id==='paises_divulgacao') return;
+ if(id==='data_evento'&&dataObrigatoriaPorAgenda()){
+  const campo=document.getElementById(id), box=document.getElementById('dataEventoBox'), label=document.querySelector('label[for="data_evento"]');
+  [campo,box,label].filter(Boolean).forEach(el=>el.classList.remove('hidden'));
+  if(campo){campo.disabled=false;campo.required=true;}
+  const ajuda=document.getElementById('data_evento_ajuda');
+  if(ajuda) ajuda.textContent='Data e horário obrigatórios para verificar a disponibilidade dos profissionais.';
+  return;
+ }
  const regraServico = regraCampoServicoAtual(id);
  const comportamento = regraServico?.comportamento || 'usuario';
  if(comportamento === 'fixo' || comportamento === 'oculto_sem_valor') visivel = false;
  const el = document.getElementById(id);
  const label = document.querySelector('label[for="'+id+'"]');
- const boxMap = {imagem_evento:'imagemEventoBox',categoria_evento:'categoriaEventoBox',classificacao_etaria:'classificacaoEtariaBox',modalidade_evento:'modalidadeEventoBox',abrangencia_divulgacao:'abrangenciaDivulgacaoBox',paises_divulgacao:'paisesDivulgacaoBox',tipo_evento:'visibilidadeBox',divulgar_acesso_ouvintes:'acessoOuvintesBox',duracao_horas:'duracaoBox',max_ouvintes:'ouvintesBox',local_evento:'localEventoBox',latitude:'latitudeBox',longitude:'longitudeBox'};
+ const boxMap = {data_evento:'dataEventoBox',imagem_evento:'imagemEventoBox',categoria_evento:'categoriaEventoBox',classificacao_etaria:'classificacaoEtariaBox',modalidade_evento:'modalidadeEventoBox',abrangencia_divulgacao:'abrangenciaDivulgacaoBox',paises_divulgacao:'paisesDivulgacaoBox',tipo_evento:'visibilidadeBox',divulgar_acesso_ouvintes:'acessoOuvintesBox',duracao_horas:'duracaoBox',max_ouvintes:'ouvintesBox',local_evento:'localEventoBox',latitude:'latitudeBox',longitude:'longitudeBox'};
  const box = boxMap[id] ? document.getElementById(boxMap[id]) : null;
  [el,label,box].filter(Boolean).forEach(x=>x.classList.toggle('hidden', !visivel));
+ if(id==='data_evento'){const ajuda=document.getElementById('data_evento_ajuda');if(ajuda)ajuda.textContent='Preencha a data e o horário completos. Confira ambos antes de enviar.';}
  if(el){
   if(comportamento === 'fixo') el.value = String(regraServico.valor ?? '');
   if(comportamento === 'oculto_sem_valor') el.value = '';
@@ -1010,6 +1022,8 @@ function ajustarVisibilidade(){
  const temTransmissao=selecionados.includes('audesc_transmissao');
  const temDivulgacao=selecionados.includes('divulgacao_gratuita');
  const temProfissional=selecionados.some(c=>window.AUDESC_CONFIG?.servicos.requerAgenda(c));
+ const cfgData=camposConfigFormulario().data_evento||{visivel:true,obrigatorio:false};
+ setCampoVisivel('data_evento',cfgData.visivel!==false,!!cfgData.obrigatorio);
 
  if(temDivulgacao){
   tipoEvento.value='publico';
