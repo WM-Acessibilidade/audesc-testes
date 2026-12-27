@@ -232,10 +232,10 @@
       <div class="collapse-body">
         <label class="field" for="soundAlertEnabled">
           <span>
-            <input id="soundAlertEnabled" type="checkbox" checked aria-labelledby="soundAlertEnabled-label"> <span id="soundAlertEnabled-label" aria-hidden="true">Ativar alerta sonoro para mensagens recebidas</span>
+            <input id="soundAlertEnabled" type="checkbox" checked aria-labelledby="soundAlertEnabled-label"> <span id="soundAlertEnabled-label" aria-hidden="true">Ativar alerta sonoro para mensagens dos ouvintes</span>
           </span>
         </label>
-        <button id="testSoundAlertBtn" class="ghost" type="button">Testar alerta sonoro</button>
+        <button id="testSoundAlertBtn" class="ghost" type="button">Testar alerta dos ouvintes</button>
         <label class="field" for="announceReceivedMessages">
           <span>
             <input id="announceReceivedMessages" type="checkbox" checked aria-labelledby="announceReceivedMessages-label"> <span id="announceReceivedMessages-label" aria-hidden="true">Anunciar mensagens recebidas automaticamente</span>
@@ -335,6 +335,8 @@
         <div id="diagnosticBox" class="status">recursos de transmissão ainda não carregados.</div></div>
       <section id="consultoriaConfig" hidden aria-labelledby="consultoriaConfigTitulo">
         <h3 id="consultoriaConfigTitulo">Comunicação entre audiodescritor e consultor</h3>
+        <label class="field" for="teamSoundAlertEnabled"><span><input id="teamSoundAlertEnabled" type="checkbox" checked aria-labelledby="teamSoundAlertEnabled-label"> <span id="teamSoundAlertEnabled-label" aria-hidden="true">Ativar alerta sonoro para mensagens da equipe</span></span></label>
+        <button id="testTeamSoundAlertBtn" class="ghost" type="button">Testar alerta da equipe</button>
         <label id="consultoriaQueda"><input id="consultoriaAutorizarQueda" type="checkbox" checked> Permitir que o consultor assuma a transmissão em caso de queda da minha conexão (nos modos público e privado)</label>
         <label id="consultoriaPreferencia"><input id="consultoriaExigirAceite" type="checkbox"> Pedir minha autorização antes de abrir conversa por áudio</label>
         <label for="consultoriaMicrofone">Microfone para a conversa privada</label><select id="consultoriaMicrofone"><option value="">Padrão do dispositivo</option></select>
@@ -553,12 +555,36 @@
     } catch (e) {}
   }
 
+  function playTeamMessageBeep(force = false) {
+    if (!force && !document.getElementById('teamSoundAlertEnabled')?.checked) return;
+    try {
+      const ctx = ensureMessageAudioContext();
+      if (!ctx) return;
+      [620, 880].forEach((frequencia, indice) => {
+        const inicio = ctx.currentTime + indice * 0.13;
+        const oscillator = ctx.createOscillator();
+        const gain = ctx.createGain();
+        oscillator.type = 'sine';
+        oscillator.frequency.setValueAtTime(frequencia, inicio);
+        gain.gain.setValueAtTime(0.001, inicio);
+        gain.gain.exponentialRampToValueAtTime(0.12, inicio + 0.008);
+        gain.gain.exponentialRampToValueAtTime(0.001, inicio + 0.075);
+        oscillator.connect(gain);
+        gain.connect(ctx.destination);
+        oscillator.start(inicio);
+        oscillator.stop(inicio + 0.09);
+      });
+    } catch (e) {}
+  }
+
   function setupSoundAlertControls() {
     const checkbox = document.getElementById('soundAlertEnabled');
     const testButton = document.getElementById('testSoundAlertBtn');
+    const teamCheckbox = document.getElementById('teamSoundAlertEnabled');
+    const teamTestButton = document.getElementById('testTeamSoundAlertBtn');
 
     document.addEventListener('click', () => {
-      if (checkbox && checkbox.checked) ensureMessageAudioContext();
+      if (checkbox?.checked || teamCheckbox?.checked) ensureMessageAudioContext();
     }, { once: true });
 
     if (checkbox) {
@@ -573,6 +599,9 @@
         playMessageBeep(true);
       });
     }
+
+    teamCheckbox?.addEventListener('change', () => { if (teamCheckbox.checked) ensureMessageAudioContext(); });
+    teamTestButton?.addEventListener('click', () => { playTeamMessageBeep(true); });
 
     const blockCheckbox = document.getElementById('blockMessagesEnabled');
     if (blockCheckbox) {
@@ -1370,7 +1399,7 @@
       const identificado=await resposta.json();if(!resposta.ok)throw new Error(identificado.error||'Senha ou sala inválida.');perfilConsultor=identificado.papel==='consultor';
     }
     if(perfilConsultor){
-      const j=await AudescConsultoria.iniciar({sala:roomCode,nome:transmitterName,papel:'consultor',senha:eventPassword,aoMensagem:addMessage,aoSair:()=>{activeSession=false;room=null;pararMonitoramentoJanelaTransmissao();C.clearState('transmitter');},aoConfirmarSaida:()=>confirmarAcao('Deseja sair da sala?','Sair da sala'),aoEstado:updateReceiverList,aoAlerta:playMessageBeep,aoAnunciarMensagem:anunciarMensagemRecebida,aoConfirmarEncerramento:()=>confirmarAcao('Deseja encerrar a transmissão e disponibilizar a avaliação aos ouvintes elegíveis?','Encerrar transmissão')});
+      const j=await AudescConsultoria.iniciar({sala:roomCode,nome:transmitterName,papel:'consultor',senha:eventPassword,aoMensagem:addMessage,aoSair:()=>{activeSession=false;room=null;pararMonitoramentoJanelaTransmissao();C.clearState('transmitter');},aoConfirmarSaida:()=>confirmarAcao('Deseja sair da sala?','Sair da sala'),aoEstado:updateReceiverList,aoAlerta:playTeamMessageBeep,aoAnunciarMensagem:anunciarMensagemRecebida,aoConfirmarEncerramento:()=>confirmarAcao('Deseja encerrar a transmissão e disponibilizar a avaliação aos ouvintes elegíveis?','Encerrar transmissão')});
       room=j.publica;roomCode=j.sala||roomCode;activeSession=true;eventName=j.evento||eventName;
       room.on('participantConnected',updateReceiverList);room.on('participantDisconnected',updateReceiverList);
       document.getElementById('eventBadge').textContent='Evento: '+eventName;
@@ -1517,7 +1546,7 @@
     await carregarLimiteOuvintes();
     if(tokenData.consultoria_habilitada){
       let ganhoAntes=1;
-      await AudescConsultoria.iniciar({sala:roomCode,nome:transmitterName,papel:'audiodescritor',senha:eventPassword,token:tokenData.token,publica:room,aoMensagem:addMessage,aoSair:()=>{activeSession=false;room=null;pararMonitoramentoJanelaTransmissao();C.clearState('transmitter');},aoConfirmarSaida:()=>confirmarAcao('Deseja sair da sala?','Sair da sala'),aoEstado:updateReceiverList,aoAlerta:playMessageBeep,aoAnunciarMensagem:anunciarMensagemRecebida,aoConfirmarEncerramento:()=>confirmarAcao('Deseja encerrar a transmissão e disponibilizar a avaliação aos ouvintes elegíveis?','Encerrar transmissão'),
+      await AudescConsultoria.iniciar({sala:roomCode,nome:transmitterName,papel:'audiodescritor',senha:eventPassword,token:tokenData.token,publica:room,aoMensagem:addMessage,aoSair:()=>{activeSession=false;room=null;pararMonitoramentoJanelaTransmissao();C.clearState('transmitter');},aoConfirmarSaida:()=>confirmarAcao('Deseja sair da sala?','Sair da sala'),aoEstado:updateReceiverList,aoAlerta:playTeamMessageBeep,aoAnunciarMensagem:anunciarMensagemRecebida,aoConfirmarEncerramento:()=>confirmarAcao('Deseja encerrar a transmissão e disponibilizar a avaliação aos ouvintes elegíveis?','Encerrar transmissão'),
         aoPausar:async()=>{ganhoAntes=micGainNode?.gain?.value??1;cleanupAudioSources(false);},
         aoRetomar:async()=>{await publishConfiguredAudio();if(micGainNode)micGainNode.gain.value=ganhoAntes;}});
     }
