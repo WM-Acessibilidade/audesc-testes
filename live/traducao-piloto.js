@@ -163,17 +163,42 @@
     };
   }
   function receiver(get) {
-    let room=null, publisher=null, language='original', tracks=new Map(), ready=new Set(), waitingTimer=null;
+    let room=null, publisher=null, language='original', tracks=new Map(), ready=new Set(), waitingTimer=null, activeTrack=null, generation=0;
     const panel=document.getElementById('translationReceiverPanel'), select=document.getElementById('translationLanguage');
     const status=document.getElementById('translationReceiverStatus'), audio=document.getElementById('remoteAudio');
-    function play() {
-      audio.pause();audio.srcObject=null;audio.removeAttribute('src');
+    function conferirPublicador() {
+      if(publisher && !room?.remoteParticipants.has(publisher)) {
+        publisher=null;ready.clear();cancelWait();language='original';select.value='original';
+        for(const lang of [...tracks.keys()])if(lang!=='original')tracks.delete(lang);
+      }
+    }
+    async function play() {
+      const sala=room, ciclo=generation;
       const translated=language!=='original' && ready.has(language) && tracks.has(language);
       const track=tracks.get(translated?language:'original');
-      if(!track) {status.textContent=language==='original'?'Aguardando áudio original.':'Aguardando início da tradução.';return;}
-      audio.srcObject=new MediaStream([track.mediaStreamTrack]);audio.muted=false;
-      audio.play().catch(()=>{status.textContent='Toque em Retomar áudio para ouvir o idioma selecionado.';document.getElementById('resumeAudioBtn').classList.add('visible');});
+      if(!track) {status.textContent=language==='original'?'Aguardando áudio original.':'Aguardando início da tradução.';return false;}
+      const media=track.mediaStreamTrack;
+      const vinculada=audio.srcObject?.getAudioTracks?.().includes(media);
+      if(activeTrack!==track || !vinculada) {
+        if(activeTrack)activeTrack.detach(audio);
+        audio.pause();audio.srcObject=null;audio.removeAttribute('src');
+        track.attach(audio);activeTrack=track;
+      }
+      audio.muted=false;
+      try {
+        await sala?.startAudio?.();
+        await audio.play();
+        if(room!==sala||generation!==ciclo||activeTrack!==track)return false;
+        document.getElementById('resumeAudioBtn').classList.remove('visible');
+        return true;
+      } catch {
+        if(room===sala&&generation===ciclo){status.textContent='Toque em Retomar áudio para ouvir o idioma selecionado.';document.getElementById('resumeAudioBtn').classList.add('visible');}
+        return false;
+      }
     }
+    function recuperar(){if(!room)return Promise.resolve(false);conferirPublicador();room.remoteParticipants.forEach(p=>p.trackPublications.forEach(pub=>{if(pub.track)controller.accept(pub.track,pub,p);}));return play();}
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden)recuperar();});
+    window.addEventListener('pageshow',()=>recuperar());
     function cancelWait(){clearTimeout(waitingTimer);waitingTimer=null;}
     function originalWithWarning(message){cancelWait();language='original';select.value='original';play();sender(room,{type:'translation-demand',language});status.textContent=message;}
     function choose() {
@@ -184,9 +209,10 @@
       }else status.textContent=language==='original'?'Áudio original selecionado.':names[language]+' — tradução automática selecionada.';
     }
     select.addEventListener('change',choose);
-    return {
-      bind(r) {cancelWait();room=r;publisher=null;tracks=new Map();ready=new Set();language='original';select.value='original';panel.hidden=true;
+    const controller={
+      bind(r) {cancelWait();generation++;if(activeTrack)activeTrack.detach(audio);activeTrack=null;room=r;publisher=null;tracks=new Map();ready=new Set();language='original';select.value='original';panel.hidden=true;
         r.on('dataReceived',(payload,p)=>{
+          if(room!==r)return;conferirPublicador();
           if(!p?.permissions?.canPublish || (publisher && p.identity!==publisher))return;
           const m=C.decodePayload(payload);if(!m)return;
           if(m.type==='translation-options') {
@@ -202,18 +228,24 @@
           if(m.type==='translation-audio-ready' && names[m.language]){ready.add(m.language);if(language===m.language && tracks.has(language)){cancelWait();play();status.textContent=names[language]+' — tradução automática em reprodução.';}}
           if(m.type==='translation-stopped'){ready.delete(m.language);if(language===m.language)originalWithWarning('Tradução interrompida. Áudio original selecionado. '+(m.reason||''));}
         });
-        r.on('trackUnsubscribed',(track,pub)=>{const lang=pub.trackName?.startsWith(PREFIX)?pub.trackName.slice(PREFIX.length):'original';if(tracks.get(lang)===track){tracks.delete(lang);ready.delete(lang);if(language===lang)originalWithWarning('Canal traduzido desconectado. Áudio original selecionado.');}});
+        r.on('participantDisconnected',p=>{if(room!==r)return;if(p.identity===publisher){publisher=null;tracks.clear();ready.clear();language='original';select.value='original';cancelWait();if(activeTrack)activeTrack.detach(audio);activeTrack=null;audio.pause();audio.srcObject=null;status.textContent='Aguardando retorno do áudio da transmissão.';}});
+        r.on('reconnected',()=>{if(room===r)recuperar();});
+        r.on('trackUnmuted',()=>{if(room===r)recuperar();});
+        r.on('trackUnsubscribed',(track,pub)=>{if(room!==r)return;const lang=pub.trackName?.startsWith(PREFIX)?pub.trackName.slice(PREFIX.length):'original';if(tracks.get(lang)===track){tracks.delete(lang);ready.delete(lang);if(activeTrack===track){track.detach(audio);activeTrack=null;audio.pause();audio.srcObject=null;}if(lang==='original'){if(language==='original')status.textContent='Aguardando retorno do áudio da transmissão.';else play();}else if(language===lang)originalWithWarning('Canal traduzido desconectado. Áudio original selecionado.');}});
         r.on('disconnected',()=>{if(room===r)this.stop();});
       },
       accept(track,pub,p) {
         if(track.kind!=='audio')return false;
+        conferirPublicador();
         if(!p?.permissions?.canPublish || (publisher && p.identity!==publisher))return true;
         const lang=pub.trackName?.startsWith(PREFIX)?pub.trackName.slice(PREFIX.length):'original';
         if(lang!=='original'&&!names[lang])return true;
         tracks.set(lang,track);if(lang===language || lang==='original'){play();if(lang===language&&ready.has(lang)){cancelWait();status.textContent=names[lang]+' — tradução automática em reprodução.';}}return true;
       },
-      stop(){cancelWait();room=null;publisher=null;tracks.clear();ready.clear();language='original';select.value='original';panel.hidden=true;audio.pause();audio.srcObject=null;audio.removeAttribute('src');}
+      resume:recuperar,
+      stop(){cancelWait();generation++;if(activeTrack)activeTrack.detach(audio);activeTrack=null;room=null;publisher=null;tracks.clear();ready.clear();language='original';select.value='original';panel.hidden=true;audio.pause();audio.srcObject=null;audio.removeAttribute('src');}
     };
+    return controller;
   }
   window.AudescTranslationPilot={transmitter,receiver};
 })();
