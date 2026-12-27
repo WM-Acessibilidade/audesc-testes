@@ -366,8 +366,8 @@
 <script src="livekit-config.js"></script>
 <script src="common.js?v=duracao-20261222"></script>
 <script src="traducao-piloto.js?v=2&erros=1"></script>
-<script src="recuperacao-microfone.js?v=1"></script>
-<script src="consultoria.js?v=microfone-20261227"></script>
+<script src="recuperacao-microfone.js?v=ditado-20261227"></script>
+<script src="consultoria.js?v=ditado-20261227"></script>
 <script>
 (function() {
   const C = window.AudescLiveCommon;
@@ -533,11 +533,15 @@
         return true;
       }};
     },
-    onResultado:r=>{if(r.inativo){document.getElementById('retomarMicrofoneBtn').hidden=true;return;}document.getElementById('retomarMicrofoneBtn').hidden=r.ok;C.setStatus('recuperacaoMicrofoneStatus',r.ok?(r.mudo?'Microfone atualizado; permanece silenciado.':'Captura do microfone recuperada.'):'Não foi possível recuperar o microfone automaticamente. Use Retomar microfone e autorize o acesso se o navegador solicitar.',r.ok?'success':'warning');updateAudioDiagnostics();}
+    onResultado:r=>{if(r.inativo){document.getElementById('retomarMicrofoneBtn').hidden=true;return;}if(r.aguardando){document.getElementById('retomarMicrofoneBtn').hidden=false;C.setStatus('recuperacaoMicrofoneStatus','Microfone temporariamente interrompido. Aguardando a liberação da captura.','warning');return;}document.getElementById('retomarMicrofoneBtn').hidden=r.ok;C.setStatus('recuperacaoMicrofoneStatus',r.ok?(r.mudo?'Microfone atualizado; permanece silenciado.':'Captura do microfone recuperada.'):'Não foi possível recuperar o microfone automaticamente. Use Retomar microfone e autorize o acesso se o navegador solicitar.',r.ok?'success':'warning');updateAudioDiagnostics();}
   });
   document.getElementById('retomarMicrofoneBtn').onclick=()=>recuperacaoMicrofone.recuperar(true);
   window.AudescRetomarMicrofone=()=>recuperacaoMicrofone.agendar();
   window.AudescObservarMicrofone=()=>recuperacaoMicrofone.observar();
+  document.addEventListener('input',()=>recuperacaoMicrofone.retorno());
+  window.addEventListener('focus',()=>recuperacaoMicrofone.retorno());
+  window.addEventListener('pageshow',()=>recuperacaoMicrofone.retorno());
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)recuperacaoMicrofone.retorno();});
 
   function isSoundAlertEnabled() {
     const checkbox = document.getElementById('soundAlertEnabled');
@@ -756,7 +760,7 @@
   function ensureAudioContextForMixing() {
     const AudioContextClass = window.AudioContext || window.webkitAudioContext;
     if (!AudioContextClass) throw new Error('Este navegador não oferece suporte à mistura de áudio.');
-    if (!audioContext) {audioContext = new AudioContextClass();audioContext.addEventListener('statechange',()=>{if(['suspended','interrupted'].includes(audioContext.state))recuperacaoMicrofone.agendar();});}
+    if (!audioContext) {audioContext = new AudioContextClass();audioContext.addEventListener('statechange',()=>{if(['suspended','interrupted'].includes(audioContext.state))recuperacaoMicrofone.interromper();else if(audioContext.state==='running')recuperacaoMicrofone.retorno();});}
     if (audioContext.state === 'suspended') audioContext.resume().catch(() => {});
     return audioContext;
   }
