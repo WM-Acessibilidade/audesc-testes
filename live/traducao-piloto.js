@@ -163,7 +163,7 @@
     };
   }
   function receiver(get) {
-    let room=null, publisher=null, language='original', tracks=new Map(), ready=new Set(), waitingTimer=null, activeTrack=null, generation=0;
+    let room=null, publisher=null, language='original', tracks=new Map(), ready=new Set(), waitingTimer=null, originals=new Map(), attached=new Map(), generation=0;
     const panel=document.getElementById('translationReceiverPanel'), select=document.getElementById('translationLanguage');
     const status=document.getElementById('translationReceiverStatus'), audio=document.getElementById('remoteAudio');
     function conferirPublicador() {
@@ -172,27 +172,37 @@
         for(const lang of [...tracks.keys()])if(lang!=='original')tracks.delete(lang);
       }
     }
+    function detach(track) {
+      const entry=attached.get(track);if(!entry)return;
+      attached.delete(track);track.detach(entry.element);entry.element.pause();entry.element.srcObject=null;entry.element.removeAttribute('src');
+      if(entry.element!==audio)entry.element.remove();
+    }
+    function clearAudio(){for(const track of [...attached.keys()])detach(track);}
     async function play() {
       const sala=room, ciclo=generation;
       const translated=language!=='original' && ready.has(language) && tracks.has(language);
-      const track=tracks.get(translated?language:'original');
-      if(!track) {status.textContent=language==='original'?'Aguardando áudio original.':'Aguardando início da tradução.';return false;}
-      const media=track.mediaStreamTrack;
-      const vinculada=audio.srcObject?.getAudioTracks?.().includes(media);
-      if(activeTrack!==track || !vinculada) {
-        if(activeTrack)activeTrack.detach(audio);
-        audio.pause();audio.srcObject=null;audio.removeAttribute('src');
-        track.attach(audio);activeTrack=track;
+      const wanted=translated?[tracks.get(language)]:[...originals].filter(([track,p])=>room?.remoteParticipants.has(p.identity)&&p.permissions?.canPublish&&track.mediaStreamTrack?.readyState!=='ended').map(([track])=>track);
+      for(const track of [...attached.keys()])if(!wanted.includes(track))detach(track);
+      if(!wanted.length){status.textContent=language==='original'?'Aguardando áudio original.':'Aguardando início da tradução.';return false;}
+      for(const track of wanted){
+        let entry=attached.get(track);
+        if(!entry){
+          const baseOcupada=[...attached.values()].some(x=>x.element===audio);
+          const element=baseOcupada?document.createElement('audio'):audio;
+          element.autoplay=true;element.playsInline=true;element.hidden=true;
+          if(element!==audio){element.setAttribute('aria-hidden','true');audio.parentNode.appendChild(element);}
+          entry={element};attached.set(track,entry);track.attach(element);
+        }else if(!entry.element.srcObject?.getAudioTracks?.().includes(track.mediaStreamTrack))track.attach(entry.element);
+        entry.element.muted=false;
       }
-      audio.muted=false;
+      const selection=wanted.map(track=>({track,element:attached.get(track).element}));
       try {
         await sala?.startAudio?.();
-        await audio.play();
-        if(room!==sala||generation!==ciclo||activeTrack!==track)return false;
-        document.getElementById('resumeAudioBtn').classList.remove('visible');
-        return true;
+        await Promise.all(selection.map(x=>x.element.play()));
+        if(room!==sala||generation!==ciclo||selection.some(x=>attached.get(x.track)?.element!==x.element))return false;
+        document.getElementById('resumeAudioBtn').classList.remove('visible');return true;
       } catch {
-        if(room===sala&&generation===ciclo){status.textContent='Toque em Retomar áudio para ouvir o idioma selecionado.';document.getElementById('resumeAudioBtn').classList.add('visible');}
+        if(room===sala&&generation===ciclo){status.textContent='Toque em Retomar áudio para ouvir o áudio da transmissão.';document.getElementById('resumeAudioBtn').classList.add('visible');}
         return false;
       }
     }
@@ -210,7 +220,7 @@
     }
     select.addEventListener('change',choose);
     const controller={
-      bind(r) {cancelWait();generation++;if(activeTrack)activeTrack.detach(audio);activeTrack=null;room=r;publisher=null;tracks=new Map();ready=new Set();language='original';select.value='original';panel.hidden=true;
+      bind(r) {cancelWait();generation++;clearAudio();originals.clear();room=r;publisher=null;tracks=new Map();ready=new Set();language='original';select.value='original';panel.hidden=true;
         r.on('dataReceived',(payload,p)=>{
           if(room!==r)return;conferirPublicador();
           if(!p?.permissions?.canPublish || (publisher && p.identity!==publisher))return;
@@ -228,22 +238,24 @@
           if(m.type==='translation-audio-ready' && names[m.language]){ready.add(m.language);if(language===m.language && tracks.has(language)){cancelWait();play();status.textContent=names[language]+' — tradução automática em reprodução.';}}
           if(m.type==='translation-stopped'){ready.delete(m.language);if(language===m.language)originalWithWarning('Tradução interrompida. Áudio original selecionado. '+(m.reason||''));}
         });
-        r.on('participantDisconnected',p=>{if(room!==r)return;if(p.identity===publisher){publisher=null;tracks.clear();ready.clear();language='original';select.value='original';cancelWait();if(activeTrack)activeTrack.detach(audio);activeTrack=null;audio.pause();audio.srcObject=null;status.textContent='Aguardando retorno do áudio da transmissão.';}});
+        r.on('participantDisconnected',p=>{if(room!==r)return;for(const [track,owner] of originals)if(owner.identity===p.identity){originals.delete(track);detach(track);}if(p.identity===publisher){publisher=null;tracks.clear();ready.clear();language='original';select.value='original';cancelWait();}play();});
         r.on('reconnected',()=>{if(room===r)recuperar();});
         r.on('trackUnmuted',()=>{if(room===r)recuperar();});
-        r.on('trackUnsubscribed',(track,pub)=>{if(room!==r)return;const lang=pub.trackName?.startsWith(PREFIX)?pub.trackName.slice(PREFIX.length):'original';if(tracks.get(lang)===track){tracks.delete(lang);ready.delete(lang);if(activeTrack===track){track.detach(audio);activeTrack=null;audio.pause();audio.srcObject=null;}if(lang==='original'){if(language==='original')status.textContent='Aguardando retorno do áudio da transmissão.';else play();}else if(language===lang)originalWithWarning('Canal traduzido desconectado. Áudio original selecionado.');}});
+        r.on('participantPermissionsChanged',()=>{if(room===r)recuperar();});
+        r.on('trackUnsubscribed',(track,pub)=>{if(room!==r)return;originals.delete(track);detach(track);const lang=pub.trackName?.startsWith(PREFIX)?pub.trackName.slice(PREFIX.length):'original';if(tracks.get(lang)===track){tracks.delete(lang);ready.delete(lang);if(lang!=='original'&&language===lang){originalWithWarning('Canal traduzido desconectado. Áudio original selecionado.');return;}}play();});
         r.on('disconnected',()=>{if(room===r)this.stop();});
       },
       accept(track,pub,p) {
         if(track.kind!=='audio')return false;
         conferirPublicador();
-        if(!p?.permissions?.canPublish || (publisher && p.identity!==publisher))return true;
+        if(!p?.permissions?.canPublish)return true;
         const lang=pub.trackName?.startsWith(PREFIX)?pub.trackName.slice(PREFIX.length):'original';
-        if(lang!=='original'&&!names[lang])return true;
+        if(lang==='original')originals.set(track,p);
+        else if(!names[lang]||(publisher&&p.identity!==publisher))return true;
         tracks.set(lang,track);if(lang===language || lang==='original'){play();if(lang===language&&ready.has(lang)){cancelWait();status.textContent=names[lang]+' — tradução automática em reprodução.';}}return true;
       },
       resume:recuperar,
-      stop(){cancelWait();generation++;if(activeTrack)activeTrack.detach(audio);activeTrack=null;room=null;publisher=null;tracks.clear();ready.clear();language='original';select.value='original';panel.hidden=true;audio.pause();audio.srcObject=null;audio.removeAttribute('src');}
+      stop(){cancelWait();generation++;clearAudio();originals.clear();room=null;publisher=null;tracks.clear();ready.clear();language='original';select.value='original';panel.hidden=true;audio.pause();audio.srcObject=null;audio.removeAttribute('src');}
     };
     return controller;
   }
