@@ -20,7 +20,7 @@ function tela(papel,modo='publico',co=true){
  vm.createContext(ctx);for(const file of ['common.js','consultoria.js'])vm.runInContext(fs.readFileSync(__dirname+'/live/'+file,'utf8'),ctx);
  const publico=new Room();let retomadas=0,pausas=0,confirmar=false;
  const iniciar=()=>window.AudescConsultoria.iniciar({sala:'sala-ficticia',papel,nome:'Pessoa fictícia',senha:'CABC23',token:'ficticio',...(papel==='audiodescritor'?{publica:publico}:{}),aoMensagem:()=>{},aoConfirmarEncerramento:async()=>confirmar,aoConfirmarSaida:async()=>confirmar,aoAnunciarMensagem:(from,text)=>{if(document.getElementById('announceReceivedMessages').checked)calls.push({anuncio:from+': '+text});},aoPausar:async()=>pausas++,aoRetomar:async()=>retomadas++});
- return {C:window.AudescLiveCommon,iniciar,confirmar:v=>confirmar=v,el:id=>document.getElementById(id),document,estado,calls,timers,rooms,get retomadas(){return retomadas;},get pausas(){return pausas;}};
+ return {api:window.AudescConsultoria,C:window.AudescLiveCommon,iniciar,confirmar:v=>confirmar=v,el:id=>document.getElementById(id),document,estado,calls,timers,rooms,get retomadas(){return retomadas;},get pausas(){return pausas;}};
 }
 test('painel do consultor: controles próprios, cópia de links, nome seguro e texto reservado',async()=>{
  const t=tela('consultor');await t.iniciar();
@@ -79,3 +79,5 @@ test('cancelar saída conserva conexão; confirmar executa saída',async()=>{
 test('temporizador do consultor é visível e conserva nó sem região de anúncio',async()=>{
  const t=tela('consultor');await t.iniciar();const timer=t.el('transmissionTimeStatus');assert.equal(timer.hidden,false);assert.equal(timer.getAttribute('aria-live'),'off');assert.equal(timer.parentElement.nextElementSibling.id,'participantsDetails');t.C.setPassiveStatus('transmissionTimeStatus','Tempo restante: 2 minutos.');const no=timer.firstChild;t.C.setPassiveStatus('transmissionTimeStatus','Tempo restante: 1 minuto.');assert.equal(timer.firstChild,no);assert.equal(timer.getAttribute('aria-live'),'off');assert.equal(timer.hasAttribute('role'),false);
 });
+
+test('recuperação do consultor só reinicia microfone do canal atual e conserva silêncio',async()=>{const t=tela('consultor');await t.iniciar();assert.equal(t.api.contextoMicrofone(),null);t.estado.modo='consultor_transmitindo';await t.timers[0]();const sala=t.rooms.find(x=>x.token==='publica');let restart=0,mute=0;const track={kind:'audio',isMuted:true,mediaStreamTrack:{},restartTrack:async()=>restart++,mute:async()=>mute++};sala.localParticipant.audioTrackPublications=new Map([['microfone',{track}]]);Object.defineProperty(t.el('consultoriaMicrofone'),'value',{value:'',writable:true});const c=t.api.contextoMicrofone();assert.equal(c.mudo,true);assert.equal(await c.recuperar(()=>true),true);assert.equal(restart,1);assert.equal(mute,1);t.estado.modo='publico';await t.timers[0]();assert.equal(t.api.contextoMicrofone(),null);});

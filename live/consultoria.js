@@ -35,7 +35,7 @@
   if(a.papel==='consultor'){const transmitir=['conversa_publica','consultor_transmitindo','retomando_conversa_publica'].includes(estado.modo);if(!transmitir)await a.publica.localParticipant.setMicrophoneEnabled(false);else if(!a.micFalhou){try{await a.publica.localParticipant.setMicrophoneEnabled(!a.microfonePublicoMudo,{deviceId:el('consultoriaMicrofone').value||undefined});}catch{a.micFalhou=true;status('Não foi possível ativar seu microfone público. Verifique a permissão e use Ativar meu microfone.');}}}
   el('consultoriaMicRetry').hidden=!['privado','conversa_publica','consultor_transmitindo'].includes(estado.modo)||!a.micFalhou;
   if(['publico','conversa_publica'].includes(estado.modo)&&a.publicoPausado){a.publicoPausado=false;await a.aoRetomar?.();status('Transmissão pública retomada.');}
-  if(anterior&&anterior!==estado.modo)status(el('consultoriaModo').textContent);
+  if(anterior&&anterior!==estado.modo)status(el('consultoriaModo').textContent);root.AudescObservarMicrofone?.();
  }
  async function atualizar(){if(!atual||atual.polling)return;const a=atual;a.polling=true;try{const j=await api('/consultoria/estado',{sala:a.sala});await sincronizar(j.estado);}catch(e){await a.privada.localParticipant.setMicrophoneEnabled(false).catch(()=>{});if([401,403].includes(e.status)){await parar();C.switchStep('step-form');C.setStatus('transmitterStatus',e.message);return;}status(e.message);}finally{a.polling=false;}}
  async function acao(acao,dados={}){if(!atual||atual.busy)return;atual.busy=true;try{const j=await api('/consultoria/acao',{sala:atual.sala,acao,...dados});await sincronizar(j.estado);}catch(e){status(e.message);await atualizar();}finally{if(atual){atual.busy=false;contextoEstado(atual.estado);}}}
@@ -83,7 +83,19 @@
  }
  async function parar(avisar=true){const a=atual;if(!a)return;atual=null;clearInterval(a.timer);a.aoSair?.();el('consultoriaPedidoAnnouncement').textContent='';if(avisar)await fetch(API()+'/consultoria/acao',{method:'POST',headers:{'Content-Type':'application/json','x-consultoria-sessao':a.sessao,'x-consultoria-conexao':a.conexao},body:JSON.stringify({sala:a.sala,acao:'sair'}),keepalive:true}).catch(()=>{});await a.privada.localParticipant.setMicrophoneEnabled(false).catch(()=>{});await a.privada.disconnect();await a.publica?.disconnect();el('consultoriaPanel').hidden=true;el('consultoriaRetomarSemConsultor').hidden=true;el('consultoriaConfig').hidden=true;el('consultoriaRetomarAudio').hidden=true;el('consultoriaMicrofonePublico').hidden=true;el('consultoriaSair').hidden=true;el('consultoriaEscutaStatus').hidden=true;}
  root.addEventListener('pagehide',()=>{if(atual)fetch(API()+'/consultoria/acao',{method:'POST',headers:{'Content-Type':'application/json','x-consultoria-sessao':atual.sessao,'x-consultoria-conexao':atual.conexao},body:JSON.stringify({sala:atual.sala,acao:'sair'}),keepalive:true}).catch(()=>{});});
- root.AudescConsultoria={iniciar,parar,ativo:()=>!!atual,modo:()=>atual?.estado?.modo,
+ root.AudescConsultoria={contextoMicrofone(){
+  const a=atual;if(!a)return undefined;const modo=a.estado?.modo,privado=modo==='privado',publico=a.papel==='consultor'&&['conversa_publica','consultor_transmitindo','retomando_conversa_publica'].includes(modo);
+  if(a.papel==='audiodescritor'&&['publico','conversa_publica'].includes(modo))return undefined;
+  if(!privado&&!publico)return null;
+  const sala=privado?a.privada:a.publica,track=[...(sala.localParticipant.audioTrackPublications?.values()||[])].find(p=>p.track?.kind==='audio')?.track;
+  if(!track||typeof track.restartTrack!=='function')return null;
+  const mudo=!!track.isMuted||(!privado&&!!a.microfonePublicoMudo);
+  return {key:track,modo,mudo,track:track.mediaStreamTrack,recuperar:async valida=>{
+    const escolhido=el('consultoriaMicrofone').value,devices=await navigator.mediaDevices.enumerateDevices();if(!valida())return false;
+    const disponivel=devices.some(d=>d.kind==='audioinput'&&d.deviceId===escolhido);const deviceId=disponivel?escolhido:'default';if(!disponivel)el('consultoriaMicrofone').value='';
+    await track.restartTrack({deviceId});if(!valida()){await track.mute();return false;}if(mudo)await track.mute();return true;
+  }};
+ },iniciar,parar,ativo:()=>!!atual,modo:()=>atual?.estado?.modo,
   finalizarEvento:async()=>{await acao('finalizar_evento');await parar(false);},
   ehEquipe:id=>id.startsWith('audesc-consultor-')||['consultor','audiodescritor'].some(p=>atual?.estado?.[p]?.publicIdentity===id),
   disponibilidade:indisponivel=>acao('disponibilidade',{indisponivel}),

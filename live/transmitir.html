@@ -158,10 +158,12 @@
         <button id="consultoriaRetomarAudio" class="ghost" type="button" hidden>Retomar áudio</button>
         <button id="consultoriaMicrofonePublico" class="danger" type="button" hidden>Silenciar microfone</button>
         <button id="consultoriaSair" class="secondary" type="button" hidden>Sair da sala</button>
+        <button id="retomarMicrofoneBtn" class="secondary" type="button" hidden>Retomar microfone</button>
         <button id="muteBtn" class="danger" type="button">Silenciar microfone</button>
         <button id="endBtn" class="secondary" type="button">Encerrar transmissão</button>
       </div>
 <div id="consultoriaEscutaStatus" class="status" role="status" aria-live="polite" hidden></div>
+<div id="recuperacaoMicrofoneStatus" class="status" role="status" aria-live="polite"></div>
 <div id="muteStatus" class="status warning">Microfone ativo.</div>
       <div id="transmissionTimeStatus" class="status" aria-live="off">Janela de transmissão: aguardando verificação.</div>
     </section>
@@ -364,7 +366,8 @@
 <script src="livekit-config.js"></script>
 <script src="common.js?v=duracao-20261222"></script>
 <script src="traducao-piloto.js?v=2&erros=1"></script>
-<script src="consultoria.js?v=20261226-7"></script>
+<script src="recuperacao-microfone.js?v=1"></script>
+<script src="consultoria.js?v=microfone-20261227"></script>
 <script>
 (function() {
   const C = window.AudescLiveCommon;
@@ -508,10 +511,33 @@
   let mixedOutputTrack = null;
   let monitorStream = null;
   let micGainNode = null;
+  let micSourceNode = null;
   let computerGainNode = null;
   let audioDestination = null;
   let currentAudioMode = 'microphone';
   let currentPublishedSource = '';
+
+  const recuperacaoMicrofone=window.AudescRecuperacaoMicrofone.criar({
+    getContexto:()=>{
+      const equipe=window.AudescConsultoria?.contextoMicrofone?.();
+      if(equipe!==undefined)return equipe;
+      if(!activeSession||!room||!micStream||!micGainNode||!audioDestination)return null;
+      const stream=micStream,gain=micGainNode,dest=audioDestination,ctx=audioContext,sala=room,modo=currentAudioMode;
+      return {key:dest,modo,mudo:gain.gain.value===0,track:stream.getAudioTracks()[0],recuperar:async valida=>{
+        await listMicrophones();if(!valida())return false;
+        await ctx.resume();if(!valida())return false;
+        const novo=await getMicrophoneStreamIfNeeded(modo);
+        if(!valida()||room!==sala||audioDestination!==dest){stopStream(novo);return false;}
+        let source;try{source=ctx.createMediaStreamSource(novo);source.connect(gain);}catch(e){stopStream(novo);throw e;}
+        micSourceNode?.disconnect();micSourceNode=source;micStream=novo;stopStream(stream);
+        return true;
+      }};
+    },
+    onResultado:r=>{if(r.inativo){document.getElementById('retomarMicrofoneBtn').hidden=true;return;}document.getElementById('retomarMicrofoneBtn').hidden=r.ok;C.setStatus('recuperacaoMicrofoneStatus',r.ok?(r.mudo?'Microfone atualizado; permanece silenciado.':'Captura do microfone recuperada.'):'Não foi possível recuperar o microfone automaticamente. Use Retomar microfone e autorize o acesso se o navegador solicitar.',r.ok?'success':'warning');updateAudioDiagnostics();}
+  });
+  document.getElementById('retomarMicrofoneBtn').onclick=()=>recuperacaoMicrofone.recuperar(true);
+  window.AudescRetomarMicrofone=()=>recuperacaoMicrofone.agendar();
+  window.AudescObservarMicrofone=()=>recuperacaoMicrofone.observar();
 
   function isSoundAlertEnabled() {
     const checkbox = document.getElementById('soundAlertEnabled');
@@ -730,7 +756,7 @@
   function ensureAudioContextForMixing() {
     const AudioContextClass = window.AudioContext || window.webkitAudioContext;
     if (!AudioContextClass) throw new Error('Este navegador não oferece suporte à mistura de áudio.');
-    if (!audioContext) audioContext = new AudioContextClass();
+    if (!audioContext) {audioContext = new AudioContextClass();audioContext.addEventListener('statechange',()=>{if(['suspended','interrupted'].includes(audioContext.state))recuperacaoMicrofone.agendar();});}
     if (audioContext.state === 'suspended') audioContext.resume().catch(() => {});
     return audioContext;
   }
@@ -783,6 +809,7 @@
     }
     mixedStream = null;
     audioDestination = null;
+    micSourceNode?.disconnect();micSourceNode=null;
     micGainNode = null;
     computerGainNode = null;
   }
@@ -924,7 +951,7 @@
     if (effectiveMode === 'microphone' || effectiveMode === 'mixed') {
       micStream = await getMicrophoneStreamIfNeeded(effectiveMode);
       if (micStream) {
-        const micSource = ctx.createMediaStreamSource(micStream);
+        const micSource = ctx.createMediaStreamSource(micStream);micSourceNode=micSource;
         micGainNode = ctx.createGain();
         setGainFromControl(micGainNode, 'micVolumeControl', 'micVolumeValue');
         micSource.connect(micGainNode).connect(destination);
@@ -964,6 +991,7 @@
       localTrack = track;
       translationPilot.sourceChanged();
       await room.localParticipant.publishTrack(track);
+      recuperacaoMicrofone.observar();
       currentPublishedSource = sourceKey;
       const mode = forceMicrophoneOnly ? 'microphone' : getAudioMode();
       const text = mode === 'mixed'
