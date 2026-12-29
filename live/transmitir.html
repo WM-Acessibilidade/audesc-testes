@@ -121,6 +121,7 @@
           <span>Seu nome (opcional)</span>
           <input id="transmitterName" type="text">
         </label>
+        <label class="field" for="transmitterGender"><span>Gênero</span><select id="transmitterGender"><option value="masculino" selected>Masculino</option><option value="feminino">Feminino</option></select></label>
         <label class="field">
           <span>Código da sala</span>
           <input id="existingRoomCode" type="text" required aria-required="true">
@@ -366,9 +367,10 @@
 <script src="/data/mensagens-erros.js?v=1"></script>
 <script src="livekit-config.js"></script>
 <script src="common.js?v=duracao-20261222"></script>
+<script src="genero-equipe.js?v=1"></script>
 <script src="traducao-piloto.js?v=2&erros=1"></script>
 <script src="recuperacao-microfone.js?v=ditado-20261227"></script>
-<script src="consultoria.js?v=robustez-20261228"></script>
+<script src="consultoria.js?v=genero-20261229"></script>
 <script>
 (function() {
   const C = window.AudescLiveCommon;
@@ -489,6 +491,10 @@
     }
     return avaliacaoInstantaneaHabilitada;
   }
+  const G=window.AudescGenero;
+  let transmitterGender='masculino',anotherTransmitterGender='masculino';
+  const fraseOutroTransmissor=texto=>G.texto(texto,{audiodescritor:{genero:anotherTransmitterGender}});
+  const rotuloTransmissor=()=>G.rotulo('audiodescritor',transmitterGender);
   let LK = null, room = null, localTrack = null, roomCode = '', eventName = '', transmitterName = '', eventPassword = '', messagesBlocked = false, anotherTransmitterDetected = false, checkingTransmitterPresence = false;
   let receiverList = [], messages = [], selectedReceiver = null, activeSession = false; anotherTransmitterDetected = false; checkingTransmitterPresence = false; messagesBlocked = false;
   // Identidade técnica LiveKit -> nome visível informado pelo ouvinte.
@@ -643,16 +649,16 @@
           await broadcastPayload({
             type: 'messages-blocked-state',
             blocked: true,
-            text: 'Audiodescritor está indisponível para mensagens nesse momento.'
+            text: rotuloTransmissor()+' está indisponível para mensagens nesse momento.'
           });
-          addMessage('Você', 'Aviso enviado aos ouvintes: Audiodescritor está indisponível para mensagens nesse momento.');
+          addMessage('Você', 'Aviso enviado aos ouvintes: '+rotuloTransmissor()+' está indisponível para mensagens nesse momento.');
         } else {
           await broadcastPayload({
             type: 'messages-blocked-state',
             blocked: false,
-            text: 'Audiodescritor disponível para mensagens.'
+            text: rotuloTransmissor()+' disponível para mensagens.'
           });
-          addMessage('Você', 'Aviso enviado aos ouvintes: Audiodescritor disponível para mensagens.');
+          addMessage('Você', 'Aviso enviado aos ouvintes: '+rotuloTransmissor()+' disponível para mensagens.');
         }
       });
     }
@@ -1138,10 +1144,10 @@
 
 
   function persist() {
-    C.saveState('transmitter', { roomCode, eventName, transmitterName, eventPassword, step: document.getElementById('step-room').classList.contains('active') ? 'room' : 'form' });
+    C.saveState('transmitter', { roomCode, eventName, transmitterName, transmitterGender, eventPassword, step: document.getElementById('step-room').classList.contains('active') ? 'room' : 'form' });
   }
   function saveLastTransmitterRoom() {
-    C.saveState('last-transmitter-room', { roomCode, eventName, transmitterName, eventPassword });
+    C.saveState('last-transmitter-room', { roomCode, eventName, transmitterName, transmitterGender, eventPassword });
   }
 
   function loadLastTransmitterRoom() {
@@ -1417,6 +1423,7 @@
   }
 
   async function broadcastPayload(payload, targetNames) {
+    payload={...payload,transmitterGender};
     if(window.AudescConsultoria?.ativo() && ['request-feedback','help-response'].includes(payload.type)){await AudescConsultoria.enviarOuvintes(payload,targetNames);return;}
     if (!room || !room.localParticipant) return;
     try {
@@ -1433,12 +1440,12 @@
       const identificado=await resposta.json();if(!resposta.ok)throw new Error(identificado.error||'Senha ou sala inválida.');perfilConsultor=identificado.papel==='consultor';
     }
     if(perfilConsultor){
-      const j=await AudescConsultoria.iniciar({sala:roomCode,nome:transmitterName,papel:'consultor',senha:eventPassword,aoMensagem:addMessage,aoSair:()=>{activeSession=false;room=null;pararMonitoramentoJanelaTransmissao();C.clearState('transmitter');},aoConfirmarSaida:()=>confirmarAcao('Deseja sair da sala?','Sair da sala'),aoEstado:updateReceiverList,aoAlerta:playTeamMessageBeep,aoAnunciarMensagem:anunciarMensagemRecebida,aoConfirmarEncerramento:()=>confirmarAcao('Deseja encerrar a transmissão e disponibilizar a avaliação aos ouvintes elegíveis?','Encerrar transmissão')});
+      const j=await AudescConsultoria.iniciar({sala:roomCode,nome:transmitterName,genero:transmitterGender,papel:'consultor',senha:eventPassword,aoMensagem:addMessage,aoSair:()=>{activeSession=false;room=null;pararMonitoramentoJanelaTransmissao();C.clearState('transmitter');},aoConfirmarSaida:()=>confirmarAcao('Deseja sair da sala?','Sair da sala'),aoEstado:updateReceiverList,aoAlerta:playTeamMessageBeep,aoAnunciarMensagem:anunciarMensagemRecebida,aoConfirmarEncerramento:()=>confirmarAcao('Deseja encerrar a transmissão e disponibilizar a avaliação aos ouvintes elegíveis?','Encerrar transmissão')});
       room=j.publica;roomCode=j.sala||roomCode;activeSession=true;eventName=j.evento||eventName;
       room.on('participantConnected',updateReceiverList);room.on('participantDisconnected',updateReceiverList);
       document.getElementById('eventBadge').textContent='Evento: '+eventName;
       C.setText('roomCodeBox',roomCode);C.setText('receiverLinkBox',C.montarLinkReceptor(roomCode));
-      C.switchStep('step-room');updateReceiverList();persist();saveLastTransmitterRoom();iniciarMonitoramentoJanelaTransmissao().catch(()=>{});C.setStatus('transmitterStatus','Status: consultor conectado.','success');return;
+      C.switchStep('step-room');updateReceiverList();persist();saveLastTransmitterRoom();iniciarMonitoramentoJanelaTransmissao().catch(()=>{});C.setStatus('transmitterStatus','Status: '+G.rotulo('consultor',transmitterGender)+(transmitterGender==='feminino'?' conectada.':' conectado.'),'success');return;
     }
 
     if(!reconnect) limparEstadoVisualAvaliacaoInstantanea();
@@ -1493,7 +1500,7 @@
         broadcastPayload({
           type: 'messages-blocked-state',
           blocked: true,
-          text: 'Audiodescritor está indisponível para mensagens nesse momento.'
+          text: rotuloTransmissor()+' está indisponível para mensagens nesse momento.'
         }, [fromIdentity]);
         return;
       }
@@ -1509,6 +1516,7 @@
       if (msg.type === 'transmitter-present') {
         if (checkingTransmitterPresence) {
           anotherTransmitterDetected = true;
+          anotherTransmitterGender=G.normalizar(msg.transmitterGender);
         }
         return;
       }
@@ -1535,6 +1543,7 @@
     await room.connect(C.livekitUrl, tokenData.token);
 
     anotherTransmitterDetected = false;
+    anotherTransmitterGender='masculino';
     checkingTransmitterPresence = true;
     await broadcastPayload({
       type: 'transmitter-presence-check',
@@ -1550,7 +1559,7 @@
 
     if (anotherTransmitterDetected) {
       if (isAdminAccess) {
-        const assumir = window.confirm('Já existe um audiodescritor ativo nesta sala. Deseja assumir a transmissão como administrador? O transmissor atual poderá ser desconectado.');
+        const assumir = window.confirm(fraseOutroTransmissor('Já existe um audiodescritor ativo nesta sala. Deseja assumir a transmissão como administrador? O transmissor atual poderá ser desconectado.'));
         if (!assumir) {
           activeSession = false;
           try { room.disconnect(); } catch (e) {}
@@ -1564,7 +1573,7 @@
         activeSession = false;
         try { room.disconnect(); } catch (e) {}
         room = null;
-        C.setStatus('transmitterStatus', 'Status: já existe um audiodescritor ativo nesta sala. Para assumir a transmissão, é necessário que o audiodescritor atual encerre a própria transmissão.', 'warning');
+        C.setStatus('transmitterStatus', fraseOutroTransmissor('Status: já existe um audiodescritor ativo nesta sala. Para assumir a transmissão, é necessário que o audiodescritor atual encerre a própria transmissão.'), 'warning');
         C.setStatus('diagnosticBox', 'entrada bloqueada para evitar dois transmissores na mesma sala.', 'warning');
         return;
       }
@@ -1579,7 +1588,7 @@
     await carregarLimiteOuvintes();
     if(tokenData.consultoria_habilitada){
       let ganhoAntes=1;
-      await AudescConsultoria.iniciar({sala:roomCode,nome:transmitterName,papel:'audiodescritor',senha:eventPassword,token:tokenData.token,publica:room,aoMensagem:addMessage,aoSair:()=>{activeSession=false;room=null;pararMonitoramentoJanelaTransmissao();C.clearState('transmitter');},aoConfirmarSaida:()=>confirmarAcao('Deseja sair da sala?','Sair da sala'),aoEstado:updateReceiverList,aoAlerta:playTeamMessageBeep,aoAnunciarMensagem:anunciarMensagemRecebida,aoConfirmarEncerramento:()=>confirmarAcao('Deseja encerrar a transmissão e disponibilizar a avaliação aos ouvintes elegíveis?','Encerrar transmissão'),
+      await AudescConsultoria.iniciar({sala:roomCode,nome:transmitterName,genero:transmitterGender,papel:'audiodescritor',senha:eventPassword,token:tokenData.token,publica:room,aoMensagem:addMessage,aoSair:()=>{activeSession=false;room=null;pararMonitoramentoJanelaTransmissao();C.clearState('transmitter');},aoConfirmarSaida:()=>confirmarAcao('Deseja sair da sala?','Sair da sala'),aoEstado:updateReceiverList,aoAlerta:playTeamMessageBeep,aoAnunciarMensagem:anunciarMensagemRecebida,aoConfirmarEncerramento:()=>confirmarAcao('Deseja encerrar a transmissão e disponibilizar a avaliação aos ouvintes elegíveis?','Encerrar transmissão'),
         aoPausar:async()=>{ganhoAntes=micGainNode?.gain?.value??1;cleanupAudioSources(false);},
         aoRetomar:async()=>{await publishConfiguredAudio();if(micGainNode)micGainNode.gain.value=ganhoAntes;}});
     }
@@ -1588,7 +1597,7 @@
     verificarLimiteOuvintes();
     broadcastPayload({ type:'transmitter-info', transmitterName, eventName, roomCode, messagesBlocked });
     document.getElementById('eventBadge').textContent = 'Evento: ' + eventName;
-    document.getElementById('transmitterBadge').textContent = 'Audiodescritor(a): ' + transmitterName;
+    document.getElementById('transmitterBadge').textContent = rotuloTransmissor()+': ' + transmitterName;
     C.setText('roomCodeBox', roomCode);
     C.setText('receiverLinkBox', C.montarLinkReceptor(roomCode));
     C.switchStep('step-room');
@@ -1605,6 +1614,7 @@
     try {
       eventName = C.readValue('eventName') || 'Evento ao vivo';
       transmitterName = C.readValue('transmitterName') || 'transmissor';
+      transmitterGender=G.normalizar(C.readValue('transmitterGender'));
       eventPassword = C.readValue('eventPassword');
       const existingRoom = C.normalizarSala(C.readValue('existingRoomCode'));
       if (!existingRoom) {
@@ -1634,6 +1644,8 @@
       }
       eventName = last.eventName || C.readValue('eventName') || 'Evento ao vivo';
       transmitterName = last.transmitterName || C.readValue('transmitterName') || 'transmissor';
+      transmitterGender=G.normalizar(last.transmitterGender);
+      C.writeValue('transmitterGender',transmitterGender);
       eventPassword = last.eventPassword || C.readValue('eventPassword') || '';
       roomCode = last.roomCode;
       C.writeValue('eventName', eventName);
@@ -1794,6 +1806,7 @@
   if (lastRoomForForm && lastRoomForForm.roomCode && (!incomingDemoRoom || C.normalizarSala(lastRoomForForm.roomCode) === C.normalizarSala(incomingDemoRoom))) {
     C.writeValue('existingRoomCode', lastRoomForForm.roomCode);
     if (lastRoomForForm.eventName) C.writeValue('eventName', lastRoomForForm.eventName);
+    C.writeValue('transmitterGender',G.normalizar(lastRoomForForm.transmitterGender));
     if (lastRoomForForm.transmitterName) C.writeValue('transmitterName', lastRoomForForm.transmitterName);
     if (lastRoomForForm.eventPassword) C.writeValue('eventPassword', lastRoomForForm.eventPassword);
   }
@@ -1802,6 +1815,8 @@
   if (saved && (!incomingDemoRoom || C.normalizarSala(saved.roomCode) === C.normalizarSala(incomingDemoRoom))) {
     eventName = saved.eventName || '';
     transmitterName = saved.transmitterName || '';
+    transmitterGender=G.normalizar(saved.transmitterGender);
+    C.writeValue('transmitterGender',transmitterGender);
     eventPassword = saved.eventPassword || '';
     roomCode = saved.roomCode || '';
     C.writeValue('eventName', eventName);

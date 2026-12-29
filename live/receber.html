@@ -141,7 +141,8 @@
 <script src="/data/mensagens-erros.js?v=1"></script>
 <script src="livekit-config.js"></script>
 <script src="common.js?v=duracao-20261222"></script>
-<script src="consultoria-receptor.js?v=1"></script>
+<script src="genero-equipe.js?v=1"></script>
+<script src="consultoria-receptor.js?v=genero-20261229"></script>
 <script src="traducao-piloto.js?v=vozes-equipe-20261227"></script>
 <script>
 (function() {
@@ -201,7 +202,11 @@
     if(!avaliacaoInstantaneaHabilitada) ocultarAvaliacaoInstantanea();
     else definirAvaliacaoInstantaneaDisponivel(false);
   }
-  let LK = null, room = null, roomCode = '', receiverName = '', transmitterName = 'Aguardando audiodescritor(a)', eventName = 'Evento ao vivo', messages = [], activeSession = false, messagesBlocked = false;
+  const G=window.AudescGenero;
+  let transmitterGender='masculino';
+  const rotuloTransmissor=()=>G.rotulo('audiodescritor',transmitterGender);
+  const fraseTransmissor=texto=>G.texto(texto,{audiodescritor:{genero:transmitterGender}});
+  let LK = null, room = null, roomCode = '', receiverName = '', transmitterName = 'Aguardando audiodescritor', eventName = 'Evento ao vivo', messages = [], activeSession = false, messagesBlocked = false;
   let transmissionWindowTimer = null;
   let connectionInProgress = false;
   let participationTimer = null, evaluationTimer = null, finalEvaluationAnnouncementTimer = null, finalEvaluationFormOpen = false, currentADEvaluationRequest = null, adEvaluationTimer = null, lastSubmittedADEvaluationRequestId = null;
@@ -393,11 +398,11 @@
     resetarFormularioAvaliacaoInstantanea(pedidoId);
     if(painel) painel.hidden=true;
     const btn=document.getElementById('openADEvaluationBtn'); btn.hidden=false; btn.disabled=false;
-    document.getElementById('adEvaluationAnnouncement').textContent=mensagem||'O audiodescritor solicitou uma avaliação da audiodescrição.';
-    document.getElementById('adEvaluationDeadline').textContent=expiraEm?'Disponível até '+new Date(expiraEm).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+'.':'Disponível até que o audiodescritor faça um novo pedido ou a transmissão seja encerrada.';
+    document.getElementById('adEvaluationAnnouncement').textContent=mensagem||fraseTransmissor('O audiodescritor solicitou uma avaliação da audiodescrição.');
+    document.getElementById('adEvaluationDeadline').textContent=expiraEm?'Disponível até '+new Date(expiraEm).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+'.':fraseTransmissor('Disponível até que o audiodescritor faça um novo pedido ou a transmissão seja encerrada.');
     const textoPedido = mensagem||'Por gentileza, avalie a minha audiodescrição.';
-    addMessage('Audiodescritor(a)',textoPedido,false);
-    anunciarMensagemRecebida('Audiodescritor(a)',textoPedido);
+    addMessage(rotuloTransmissor(),textoPedido,false);
+    anunciarMensagemRecebida(rotuloTransmissor(),textoPedido);
     clearTimeout(adEvaluationTimer); adEvaluationTimer=null;
     if(expiraEm) adEvaluationTimer=setTimeout(()=>{btn.disabled=true;document.getElementById('adEvaluationPanel').hidden=true;currentADEvaluationRequest=null;},Math.max(0,new Date(expiraEm).getTime()-Date.now()));
   }
@@ -529,15 +534,17 @@
     const summary = document.getElementById('receiverMessagesSummary');
     const receivedCount = messages.filter(item => (item.from || '') !== 'Você').length;
     if (summary) summary.textContent = 'Mensagens recebidas (' + receivedCount + ')';
-    box.innerHTML = messages.length ? messages.map(item => `<div class="message-item"><div><strong>${item.from||'Audiodescritor(a)'}</strong></div><div>${item.text}</div></div>`).join('') : 'Nenhuma mensagem recebida ainda.';
+    box.innerHTML = messages.length ? messages.map(item => `<div class="message-item"><div><strong>${item.from||rotuloTransmissor()}</strong></div><div>${item.text}</div></div>`).join('') : 'Nenhuma mensagem recebida ainda.';
   }
+  window.addEventListener('audesc-equipe-atualizada',event=>{const a=event.detail?.audiodescritor;if(a){transmitterGender=G.normalizar(a.genero);transmitterName=a.nome||transmitterName;updateBadges();persist();}});
   function updateBadges() {
     document.getElementById('eventBadge').textContent = 'Evento: ' + eventName;
-    document.getElementById('transmitterBadge').textContent = 'Audiodescritor(a): ' + transmitterName;
+    for(const id of ['openADEvaluationBtn','adEvaluationTitle'])document.getElementById(id).textContent=fraseTransmissor('Avaliar o audiodescritor');
+    document.getElementById('transmitterBadge').textContent = rotuloTransmissor()+': ' + transmitterName;
     document.getElementById('roomBadge').textContent = 'Código da sala: ' + roomCode;
   }
   function persist() {
-    C.saveState('receiver', { roomCode, receiverName, transmitterName, eventName, step: document.getElementById('step-room').classList.contains('active') ? 'room' : 'form' });
+    C.saveState('receiver', { roomCode, receiverName, transmitterName, transmitterGender, eventName, step: document.getElementById('step-room').classList.contains('active') ? 'room' : 'form' });
   }
   function saveLastReceiverRoom(){
     if(!roomCode) return;
@@ -547,7 +554,7 @@
     return C.loadState('last-receiver-room');
   }
   function notifyMessagesBlocked() {
-    addMessage('Audiodescritor(a)', 'Audiodescritor(a) está indisponível para mensagens nesse momento.');
+    addMessage(rotuloTransmissor(), rotuloTransmissor()+' está indisponível para mensagens nesse momento.');
   }
 
   function trySendListenerMessage(payload, localText) {
@@ -797,6 +804,7 @@
               window.setTimeout(()=>aguardarAvaliacaoFinal(),250);
               return;
             }
+            if(msg.transmitterGender){transmitterGender=G.normalizar(msg.transmitterGender);updateBadges();}
             if (msg.type === 'transmitter-info') {
               transmitterName = msg.transmitterName || transmitterName;
               eventName = msg.eventName || eventName;
@@ -808,11 +816,11 @@
             }
             if (msg.type === 'messages-blocked-state') {
               messagesBlocked = !!msg.blocked;
-              addMessage('Audiodescritor(a)', msg.text || (messagesBlocked ? 'Audiodescritor(a) está indisponível para mensagens nesse momento.' : 'Audiodescritor(a) disponível para mensagens.'));
+              addMessage(rotuloTransmissor(), msg.text || (messagesBlocked ? rotuloTransmissor()+' está indisponível para mensagens nesse momento.' : rotuloTransmissor()+' disponível para mensagens.'));
             }
-            if (msg.type === 'request-feedback') addMessage('Audiodescritor(a)', msg.text || 'Como está o áudio?','mensagem');
+            if (msg.type === 'request-feedback') addMessage(rotuloTransmissor(), msg.text || 'Como está o áudio?','mensagem');
             if (msg.type === 'ad-evaluation-request' && msg.pedidoId !== lastSubmittedADEvaluationRequestId && (!currentADEvaluationRequest || currentADEvaluationRequest.id !== msg.pedidoId)) mostrarPedidoAvaliacaoAD(msg.pedidoId,msg.expiresAt,msg.text);
-            if (msg.type === 'help-response') addMessage('Audiodescritor(a)', msg.text || 'Resposta sobre o pedido de ajuda.');
+            if (msg.type === 'help-response') addMessage(rotuloTransmissor(), msg.text || 'Resposta sobre o pedido de ajuda.');
           });
           room.on('reconnected', async () => {
             if(room!==salaConectada) return;
@@ -845,7 +853,7 @@
           C.switchStep('step-room');
           updateBadges();
           C.setStatus('receiverStatus', reconnect ? 'Status: sala restaurada e reconectada.' : 'Status: entrada realizada com sucesso.', 'success');
-          C.setStatus('receiverStatus2', 'Status: conectado. Aguardando ou recebendo o áudio do audiodescritor.', 'success');
+          C.setStatus('receiverStatus2', fraseTransmissor('Status: conectado. Aguardando ou recebendo o áudio do audiodescritor.'), 'success');
           sendMessage({ type:'receiver-hello', name: receiverName, ouvinte_id: listenerId });
           persist();
           saveLastReceiverRoom();
@@ -931,7 +939,7 @@
 
   document.getElementById('openADEvaluationBtn').addEventListener('click',()=>{if(!avaliacaoInstantaneaHabilitada)return;document.getElementById('adEvaluationPanel').hidden=false;document.getElementById('adEvaluationScore').focus();});
   document.getElementById('adEvaluationScore').addEventListener('change',()=>{document.getElementById('adEvaluationCommentLabel').textContent=document.getElementById('adEvaluationScore').value==='5'?'Fique à vontade para fazer um elogio.':'Fique à vontade para dizer por que não deu todas as estrelas.';});
-  document.getElementById('adEvaluationForm').addEventListener('submit',async(e)=>{e.preventDefault();if(!avaliacaoInstantaneaHabilitada||!currentADEvaluationRequest)return;const payload={pedido_id:currentADEvaluationRequest.id,ouvinte_id:listenerId,nome_ouvinte:receiverName,nota:Number(document.getElementById('adEvaluationScore').value),comentario:document.getElementById('adEvaluationComment').value};try{const resp=await fetch(EVENTS_API_URL+'/public/salas/'+encodeURIComponent(roomCode)+'/avaliacao-instantanea',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});const j=await resp.json();if(!resp.ok)throw AudescErros.resposta(new Error(j.error), j, resp.status);C.setStatus('adEvaluationStatus','Avaliação enviada ao audiodescritor.','success');const notaEnviada=payload.nota;const comentarioEnviado=(payload.comentario||'').trim();const textoAvaliacaoEnviada='Avaliação enviada: '+notaEnviada+' de 5 estrelas'+(comentarioEnviado?' - '+comentarioEnviado:'.');addMessage('Sistema',textoAvaliacaoEnviada,false,false);document.getElementById('openADEvaluationBtn').disabled=true;document.getElementById('adEvaluationPanel').hidden=true;document.getElementById('adEvaluationForm').querySelector('button[type=submit]').disabled=true;lastSubmittedADEvaluationRequestId=currentADEvaluationRequest.id;currentADEvaluationRequest=null;}catch(err){C.setStatus('adEvaluationStatus',AudescErros.mensagem(err, 'Não foi possível enviar.'),'warning');}});
+  document.getElementById('adEvaluationForm').addEventListener('submit',async(e)=>{e.preventDefault();if(!avaliacaoInstantaneaHabilitada||!currentADEvaluationRequest)return;const payload={pedido_id:currentADEvaluationRequest.id,ouvinte_id:listenerId,nome_ouvinte:receiverName,nota:Number(document.getElementById('adEvaluationScore').value),comentario:document.getElementById('adEvaluationComment').value};try{const resp=await fetch(EVENTS_API_URL+'/public/salas/'+encodeURIComponent(roomCode)+'/avaliacao-instantanea',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});const j=await resp.json();if(!resp.ok)throw AudescErros.resposta(new Error(j.error), j, resp.status);C.setStatus('adEvaluationStatus',fraseTransmissor('Avaliação enviada ao audiodescritor.'),'success');const notaEnviada=payload.nota;const comentarioEnviado=(payload.comentario||'').trim();const textoAvaliacaoEnviada='Avaliação enviada: '+notaEnviada+' de 5 estrelas'+(comentarioEnviado?' - '+comentarioEnviado:'.');addMessage('Sistema',textoAvaliacaoEnviada,false,false);document.getElementById('openADEvaluationBtn').disabled=true;document.getElementById('adEvaluationPanel').hidden=true;document.getElementById('adEvaluationForm').querySelector('button[type=submit]').disabled=true;lastSubmittedADEvaluationRequestId=currentADEvaluationRequest.id;currentADEvaluationRequest=null;}catch(err){C.setStatus('adEvaluationStatus',AudescErros.mensagem(err, 'Não foi possível enviar.'),'warning');}});
   document.getElementById('openEvaluationBtn').addEventListener('click',()=>{
     finalEvaluationFormOpen=true;
     pararAnuncioRepetidoAvaliacaoFinal();
@@ -968,6 +976,7 @@
     roomCode = incomingRoom || saved.roomCode || '';
     receiverName = saved.receiverName || '';
     transmitterName = saved.transmitterName || transmitterName;
+    transmitterGender=G.normalizar(saved.transmitterGender);
     eventName = saved.eventName || eventName;
     C.writeValue('roomCode', roomCode);
     C.writeValue('receiverName', receiverName);
