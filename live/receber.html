@@ -113,6 +113,8 @@
     <details class="collapse" id="settingsDetails">
       <summary>Configurações</summary>
       <div class="collapse-body">
+        <label class="field" for="singlePanelEnabled"><span><input id="singlePanelEnabled" type="checkbox" checked aria-describedby="singlePanelHelp"> Manter apenas um painel aberto por vez</span></label>
+        <p id="singlePanelHelp" class="hint">Ao abrir um painel, os demais serão recolhidos automaticamente.</p>
         <section id="translationReceiverPanel" class="panel" hidden>
           <label class="field" for="translationLanguage">Idioma do áudio</label>
           <select id="translationLanguage"><option value="original">Português — áudio original</option></select>
@@ -140,7 +142,7 @@
 
 <script src="/data/mensagens-erros.js?v=1"></script>
 <script src="livekit-config.js"></script>
-<script src="common.js?v=duracao-20261222"></script>
+<script src="common.js?v=paineis-20261229"></script>
 <script src="genero-equipe.js?v=1"></script>
 <script src="consultoria-receptor.js?v=genero-20261229"></script>
 <script src="traducao-piloto.js?v=vozes-equipe-20261227"></script>
@@ -437,7 +439,7 @@
     messages = [];
     const box = document.getElementById('messagesBox');
     const summary = document.getElementById('receiverMessagesSummary');
-    if (summary) summary.textContent = 'Mensagens recebidas (0)';
+    C.setText('receiverMessagesSummary','Mensagens recebidas (0)');
     if (box) box.textContent = 'Nenhuma mensagem recebida ainda.';
   }
 
@@ -533,7 +535,7 @@
     const box = document.getElementById('messagesBox');
     const summary = document.getElementById('receiverMessagesSummary');
     const receivedCount = messages.filter(item => (item.from || '') !== 'Você').length;
-    if (summary) summary.textContent = 'Mensagens recebidas (' + receivedCount + ')';
+    C.setText('receiverMessagesSummary','Mensagens recebidas (' + receivedCount + ')');
     box.innerHTML = messages.length ? messages.map(item => `<div class="message-item"><div><strong>${item.from||rotuloTransmissor()}</strong></div><div>${item.text}</div></div>`).join('') : 'Nenhuma mensagem recebida ainda.';
   }
   window.addEventListener('audesc-equipe-atualizada',event=>{const a=event.detail?.audiodescritor;if(a){transmitterGender=G.normalizar(a.genero);transmitterName=a.nome||transmitterName;updateBadges();persist();}});

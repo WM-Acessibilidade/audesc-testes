@@ -146,6 +146,9 @@
         <span class="badge" id="eventBadge">Evento</span>
         <span class="badge" id="transmitterBadge">Transmissor</span>
       </div>
+      <details class="collapse" id="shareTransmissionDetails">
+        <summary>Compartilhar transmissão</summary>
+        <div class="collapse-body">
       <div class="kv" style="margin-top:12px;">
         <div><strong>Código da sala</strong><div id="roomCodeBox" class="codebox">-</div></div>
         <div><strong>Link para ouvintes</strong><div id="receiverLinkBox" class="codebox">-</div></div>
@@ -154,6 +157,8 @@
         <button id="copyCodeBtn" class="ghost" type="button">Copiar código</button>
         <button id="copyLinkBtn" class="ghost" type="button">Copiar link</button>
       </div>
+        </div>
+      </details>
       <div class="actions">
         <button id="consultoriaRetomarSemConsultor" class="secondary" type="button" hidden>Retomar transmissão pública</button>
         <button id="consultoriaRetomarAudio" class="ghost" type="button" hidden>Retomar áudio</button>
@@ -233,6 +238,8 @@
     <details class="collapse" id="settingsDetails">
       <summary>Configurações</summary>
       <div class="collapse-body">
+        <label class="field" for="singlePanelEnabled"><span><input id="singlePanelEnabled" type="checkbox" checked aria-describedby="singlePanelHelp"> Manter apenas um painel aberto por vez</span></label>
+        <p id="singlePanelHelp" class="hint">Ao abrir um painel, os demais serão recolhidos automaticamente.</p>
         <label class="field" for="soundAlertEnabled">
           <span>
             <input id="soundAlertEnabled" type="checkbox" checked aria-labelledby="soundAlertEnabled-label"> <span id="soundAlertEnabled-label" aria-hidden="true">Ativar alerta sonoro para mensagens dos ouvintes</span>
@@ -366,11 +373,11 @@
 
 <script src="/data/mensagens-erros.js?v=1"></script>
 <script src="livekit-config.js"></script>
-<script src="common.js?v=duracao-20261222"></script>
+<script src="common.js?v=paineis-20261229"></script>
 <script src="genero-equipe.js?v=1"></script>
 <script src="traducao-piloto.js?v=2&erros=1"></script>
 <script src="recuperacao-microfone.js?v=ditado-20261227"></script>
-<script src="consultoria.js?v=mensagens-equipe-20261229"></script>
+<script src="consultoria.js?v=paineis-20261229"></script>
 <script>
 (function() {
   const C = window.AudescLiveCommon;
@@ -1187,7 +1194,7 @@
   function renderParticipants() {
     const box = document.getElementById('participantsBox');
     const summary = document.getElementById('participantsSummary');
-    if (summary) summary.textContent = 'Ouvintes na sala (' + receiverList.length + ')';
+    C.setText('participantsSummary','Ouvintes na sala (' + receiverList.length + ')');
     if (!receiverList.length) { box.textContent = 'Nenhum ouvinte conectado no momento.'; selectedReceiver = []; return; }
     if (!Array.isArray(selectedReceiver)) selectedReceiver = [];
     selectedReceiver = selectedReceiver.filter(identity => receiverList.includes(identity));
@@ -1211,7 +1218,7 @@
     const box = document.getElementById('messagesBox');
     const summary = document.getElementById('sentMessagesSummary');
     const receivedCount = messages.filter(item => (item.from || '') !== 'Você').length;
-    if (summary) summary.textContent = 'Mensagens recebidas (' + receivedCount + ')';
+    C.setText('sentMessagesSummary','Mensagens recebidas (' + receivedCount + ')');
     if (!messages.length) { box.textContent = 'Nenhuma mensagem recebida ainda.'; return; }
     box.innerHTML = messages.map(item => `<div class="message-item message-type-${escapeHtml(item.type||'mensagem')}"><div><strong>${escapeHtml(item.from||'Você')}</strong></div><div>${escapeHtml(item.text)}</div></div>`).join('');
   }

@@ -7,7 +7,42 @@
 
   function setText(id, value) {
     const el = document.getElementById(id);
-    if (el) el.textContent = value;
+    if (!el || el.textContent === String(value)) return;
+    const node=el.firstChild;
+    if(node?.nodeType===3&&el.childNodes.length===1)node.data=String(value);
+    else el.textContent=value;
+  }
+  let paineisInicializados=false;
+  function iniciarPaineis(){
+    const escolha=document.getElementById('singlePanelEnabled'),sala=document.getElementById('step-room');
+    if(paineisInicializados||!escolha||!sala)return;
+    paineisInicializados=true;
+    const chave=STORAGE_PREFIX+':single-panel';
+    try{escolha.checked=localStorage.getItem(chave)!=='false';}catch{escolha.checked=true;}
+    const paineis=Array.from(sala.querySelectorAll('details.collapse'));
+    function recolherOutros(atual){
+      if(!escolha.checked)return;
+      for(const painel of paineis)if(painel!==atual&&!painel.contains(atual)&&!atual.contains(painel)&&painel.open)painel.open=false;
+    }
+    for(const painel of paineis){
+      const titulo=Array.from(painel.children).find(el=>el.tagName==='SUMMARY');
+      if(!titulo)continue;
+      titulo.addEventListener('click',event=>{
+        if(event.defaultPrevented)return;
+        const controle=event.target.closest?.('a,button,input,select,textarea');
+        if(controle&&controle!==titulo)return;
+        // Foca o título antes de ocultar o conteúdo que pode conservar o foco DOM.
+        // A ação nativa continua responsável pela expansão e pelo estado acessível.
+        try{titulo.focus({preventScroll:true});}catch{titulo.focus();}
+        if(!painel.open)recolherOutros(painel);
+      });
+      painel.addEventListener('toggle',()=>{if(painel.open&&!painel.hidden)recolherOutros(painel);});
+    }
+    escolha.addEventListener('change',()=>{
+      try{localStorage.setItem(chave,String(escolha.checked));}catch{}
+      const painel=escolha.closest('details');if(painel&&escolha.checked)recolherOutros(painel);
+    });
+    const aberto=paineis.find(p=>p.open&&!p.hidden);if(aberto)recolherOutros(aberto);
   }
   function setStatus(id, text, tone) {
     const el = document.getElementById(id);
@@ -146,6 +181,8 @@
     livekitUrl, tokenEndpoint, setText, setStatus, setPassiveStatus, setActionStatus, formatarDuracaoMinutos, mensagemAguardandoJanela, readValue, writeValue,
     normalizarSala, gerarSalaAutomatica, obterSalaDaUrl, obterSenhaDaUrl, montarLinkReceptor,
     copiarTexto, pedirToken, carregarLiveKit, criarRoom, saveState, loadState,
-    clearState, switchStep, encodePayload, decodePayload, attachBeforeUnload
+    clearState, switchStep, encodePayload, decodePayload, attachBeforeUnload, iniciarPaineis
   };
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',iniciarPaineis,{once:true});
+  else iniciarPaineis();
 })();

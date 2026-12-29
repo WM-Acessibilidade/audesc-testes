@@ -5,7 +5,7 @@
  const C=root.AudescLiveCommon,API=()=>root.AUDESC_CONFIG.tokenEndpoint.replace(/\/token$/,'');
  let atual=null;
  const el=id=>document.getElementById(id);
- function texto(id,value){const node=el(id);if(node&&node.textContent!==value)node.textContent=value;}
+ function texto(id,value){C.setText(id,value);}
  function guardar(key,value){try{sessionStorage.setItem(key,value);}catch{}}
  function ler(key){try{return sessionStorage.getItem(key)||'';}catch{return '';}}
  async function api(path,body,token){const response=await fetch(API()+path,{method:'POST',headers:{'Content-Type':'application/json',...(atual?.sessao?{'x-consultoria-sessao':atual.sessao,'x-consultoria-conexao':atual.conexao}:{}),...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify(body),cache:'no-store'});const j=await response.json().catch(()=>({}));if(!response.ok){const e=Error(j.error||'Não foi possível concluir a operação.');e.status=response.status;throw e;}return j;}
