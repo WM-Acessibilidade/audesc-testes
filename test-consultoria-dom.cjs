@@ -1,6 +1,11 @@
 'use strict';
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const {parseHTML}=require('linkedom');
+test('consultor recebe cópia pública da comunicação do audiodescritor em Mensagens recebidas',async()=>{
+ const t=tela('consultor');await t.iniciar();const sala=t.rooms.find(r=>r.token==='publica'),payload=new TextEncoder().encode(JSON.stringify({type:'consultoria-resposta',from:'Audiodescritora: Ana',text:'Estamos ajustando o áudio.'}));
+ sala.handlers.dataReceived(payload,undefined);assert.deepEqual(t.calls.filter(x=>x.instantanea).map(x=>x.instantanea),[{from:'Audiodescritora: Ana',text:'Estamos ajustando o áudio.'}]);
+ sala.handlers.dataReceived(payload,{identity:'ouvinte'});assert.equal(t.calls.filter(x=>x.instantanea).length,1);
+});
 function tela(papel,modo='publico',co=true,generos={}){
  const html=fs.readFileSync(__dirname+'/live/transmitir.html','utf8').replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'');
  const {document}=parseHTML(html),window={},calls=[],rooms=[],timers=[];
@@ -20,7 +25,7 @@ function tela(papel,modo='publico',co=true,generos={}){
  const ctx={window,document,fetch,navigator:{mediaDevices:{enumerateDevices:async()=>[]}},sessionStorage:store,localStorage:store,TextEncoder,TextDecoder,URL,console,clearTimeout:()=>{},setTimeout:window.setTimeout,setInterval:fn=>{timers.push(fn);return timers.length;},clearInterval:()=>{},Option:function(text,value){const o=document.createElement('option');o.textContent=text;o.value=value;return o;}};
  vm.createContext(ctx);for(const file of ['common.js','consultoria.js'])vm.runInContext(fs.readFileSync(__dirname+'/live/'+file,'utf8'),ctx);
  const publico=new Room();let retomadas=0,pausas=0,confirmar=false;
- const iniciar=()=>window.AudescConsultoria.iniciar({sala:'sala-ficticia',papel,genero:generos[papel]||'masculino',nome:'Pessoa fictícia',senha:'CABC23',token:'ficticio',...(papel==='audiodescritor'?{publica:publico}:{}),aoMensagem:()=>{},aoConfirmarEncerramento:async()=>confirmar,aoConfirmarSaida:async()=>confirmar,aoAnunciarMensagem:(from,text)=>{if(document.getElementById('announceReceivedMessages').checked)calls.push({anuncio:from+': '+text});},aoPausar:async()=>pausas++,aoRetomar:async()=>retomadas++});
+ const iniciar=()=>window.AudescConsultoria.iniciar({sala:'sala-ficticia',papel,genero:generos[papel]||'masculino',nome:'Pessoa fictícia',senha:'CABC23',token:'ficticio',...(papel==='audiodescritor'?{publica:publico}:{}),aoMensagem:(from,text)=>calls.push({instantanea:{from,text}}),aoConfirmarEncerramento:async()=>confirmar,aoConfirmarSaida:async()=>confirmar,aoAnunciarMensagem:(from,text)=>{if(document.getElementById('announceReceivedMessages').checked)calls.push({anuncio:from+': '+text});},aoPausar:async()=>pausas++,aoRetomar:async()=>retomadas++});
  return {api:window.AudescConsultoria,C:window.AudescLiveCommon,iniciar,confirmar:v=>confirmar=v,el:id=>document.getElementById(id),document,estado,calls,timers,rooms,get retomadas(){return retomadas;},get pausas(){return pausas;}};
 }
 test('painel do consultor: controles próprios, cópia de links, nome seguro e texto reservado',async()=>{

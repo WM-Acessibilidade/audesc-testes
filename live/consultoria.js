@@ -77,7 +77,7 @@
   try{
    if(options.papel==='consultor'){
     atual.publica=new LK.Room();anexarAudio(atual.publica);
-    atual.publica.on('dataReceived',(data,p)=>{const m=C.decodePayload(data);if(!p&&m?.type==='consultoria-ouvinte')options.aoMensagem(m.from,m.text);if(m?.type==='transmission-ended'&&p?.identity===atual?.estado?.audiodescritor?.publicIdentity){const aviso=G.texto('A transmissão foi encerrada pelo audiodescritor.',atual.estado);parar().then(()=>{C.switchStep('step-form');C.setStatus('transmitterStatus',aviso);}).catch(()=>{});}});
+    atual.publica.on('dataReceived',(data,p)=>{const m=C.decodePayload(data);if(!p&&['consultoria-ouvinte','consultoria-resposta'].includes(m?.type))options.aoMensagem(m.from,m.text);if(m?.type==='transmission-ended'&&p?.identity===atual?.estado?.audiodescritor?.publicIdentity){const aviso=G.texto('A transmissão foi encerrada pelo audiodescritor.',atual.estado);parar().then(()=>{C.switchStep('step-form');C.setStatus('transmitterStatus',aviso);}).catch(()=>{});}});
     await atual.publica.connect(C.livekitUrl,j.publicToken);
    }
    if(options.papel==='audiodescritor')anexarAudio(atual.publica);
