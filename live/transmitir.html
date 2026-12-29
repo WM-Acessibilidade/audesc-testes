@@ -1426,6 +1426,7 @@
     } catch (e) {}
   }
   async function setupRoomConnection(reconnect=false) {
+    await validarJanelaTransmissaoAntesDeEntrar();
     let perfilConsultor=false;
     if(/^C[A-Z0-9]{5}$/i.test(eventPassword)){
       const resposta=await fetch(EVENTS_API_URL+'/consultoria/identificar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sala:roomCode,senha:eventPassword})});
@@ -1446,7 +1447,6 @@
       return;
     }
     LK = await C.carregarLiveKit();
-    await validarJanelaTransmissaoAntesDeEntrar();
     const tokenData = await C.pedirToken(roomCode, transmitterName, 'transmitter', eventPassword);
     const isAdminAccess = tokenData && tokenData.acesso === 'admin';
     if (tokenData.room) roomCode = tokenData.room;
