@@ -1433,6 +1433,12 @@
     } catch (e) {}
   }
   async function setupRoomConnection(reconnect=false) {
+    // A restauração automática e o botão Retomar compartilham a mesma tentativa.
+    if(!setupRoomConnection.pending)setupRoomConnection.pending=setupRoomConnectionInternal(reconnect);
+    const tentativa=setupRoomConnection.pending;
+    try{return await tentativa;}finally{if(setupRoomConnection.pending===tentativa)setupRoomConnection.pending=null;}
+  }
+  async function setupRoomConnectionInternal(reconnect=false) {
     await validarJanelaTransmissaoAntesDeEntrar();
     let perfilConsultor=false;
     if(/^C[A-Z0-9]{5}$/i.test(eventPassword)){
