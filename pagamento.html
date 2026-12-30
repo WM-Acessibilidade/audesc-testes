@@ -14,7 +14,7 @@ button{padding:12px 16px;font-size:1rem;cursor:pointer;border-radius:8px;border:
 .success{border-color:#237a3b;background:#e8f6ec}.error{border-color:#a40000;background:#fff0f0}
 </style>
 </head>
-<body><aside aria-label="Ambiente de testes" style="padding:12px;background:#fff3b0;color:#111;border:2px solid #333;font:1rem system-ui"><strong>AUDESC — AMBIENTE DE TESTES.</strong> Use somente dados fictícios e a senha exclusiva de testes. As cobranças pelo Asaas Sandbox são simulações e não movimentam dinheiro.</aside>
+<body><aside aria-label="Ambiente de testes" style="padding:12px;background:#fff3b0;color:#111;border:2px solid #333;font:1rem system-ui"><strong>AUDESC — AMBIENTE DE TESTES.</strong> Use somente dados fictícios e a senha exclusiva de testes. As cobranças pelo Asaas e Stripe Sandbox são simulações e não movimentam dinheiro.</aside>
 <h1>Pagamento do evento</h1>
 <p><a href="meus-eventos.html">Voltar para Meus Eventos</a></p>
 <div id="status" class="msg" role="status" aria-live="polite" aria-atomic="true">Carregando dados do evento...</div>
@@ -151,7 +151,7 @@ function mensagemCobrancaSemAcao(ev,calculo){
  if(ev?.status_pagamento==='dispensado') return 'Não há pagamento a fazer.';
  return '';
 }
-async function carregar(){const id=new URLSearchParams(location.search).get('evento');if(!id){setMsg('Evento não informado.','error');return}const {data}=await sb.auth.getSession();const session=data?.session;if(!session||sessionAgeMinutes(session)>SESSION_MAX_MINUTES){await sb.auth.signOut();setMsg('Por segurança, acesse novamente a página Meus Eventos e solicite um novo link de validação.','error');return}try{const r=await fetch(API+'/meus-eventos/'+encodeURIComponent(id),{headers:{'Authorization':'Bearer '+session.access_token}});const data=await r.json();if(!r.ok)throw AudescErros.resposta(new Error(data.error||'Erro ao carregar evento.'), data, r.status);eventoAtual=data.evento;if(!pagamentoBloqueadoPorAgenda(eventoAtual)&&!mensagemCobrancaSemAcao(eventoAtual)){await calcularPagamento();}renderEvento(eventoAtual);setMsg(pagamentoBloqueadoPorAgenda(eventoAtual)?mensagemAgenda(eventoAtual):(mensagemCobrancaSemAcao(eventoAtual,calculoAtual)|| (window.AudescCobrancaPagamento.manual(calculoAtual)?'Confira abaixo as informações de cobrança deste evento.':'Confira os dados do evento e prossiga para o pagamento.')),'');const tx=new URLSearchParams(location.search).get('_ptxn');if(tx&&!mensagemCobrancaSemAcao(eventoAtual,calculoAtual)&&!window.AudescCobrancaPagamento.manual(calculoAtual)&&!pagamentoBloqueadoPorAgenda(eventoAtual)){setMsg('Abrindo checkout do Paddle...','');await abrirCheckoutPaddle(tx);history.replaceState({},document.title,'pagamento.html?evento='+encodeURIComponent(id))}}catch(e){setMsg('Erro: '+(AudescErros.mensagem(e, 'não foi possível carregar o evento.')),'error')}}
+async function carregar(){const retornoStripe=new URLSearchParams(location.search).get('stripe_retorno');if(retornoStripe==='sucesso')setMsg('Aguardando confirmação do pagamento de teste pela Stripe.','');else if(retornoStripe==='cancelado')setMsg('Pagamento de teste cancelado.','');const id=new URLSearchParams(location.search).get('evento');if(!id){setMsg('Evento não informado.','error');return}const {data}=await sb.auth.getSession();const session=data?.session;if(!session||sessionAgeMinutes(session)>SESSION_MAX_MINUTES){await sb.auth.signOut();setMsg('Por segurança, acesse novamente a página Meus Eventos e solicite um novo link de validação.','error');return}try{const r=await fetch(API+'/meus-eventos/'+encodeURIComponent(id),{headers:{'Authorization':'Bearer '+session.access_token}});const data=await r.json();if(!r.ok)throw AudescErros.resposta(new Error(data.error||'Erro ao carregar evento.'), data, r.status);eventoAtual=data.evento;if(!pagamentoBloqueadoPorAgenda(eventoAtual)&&!mensagemCobrancaSemAcao(eventoAtual)){await calcularPagamento();}renderEvento(eventoAtual);setMsg(pagamentoBloqueadoPorAgenda(eventoAtual)?mensagemAgenda(eventoAtual):(mensagemCobrancaSemAcao(eventoAtual,calculoAtual)|| (window.AudescCobrancaPagamento.manual(calculoAtual)?'Confira abaixo as informações de cobrança deste evento.':'Confira os dados do evento e prossiga para o pagamento.')),'');const tx=new URLSearchParams(location.search).get('_ptxn');if(tx&&!mensagemCobrancaSemAcao(eventoAtual,calculoAtual)&&!window.AudescCobrancaPagamento.manual(calculoAtual)&&!pagamentoBloqueadoPorAgenda(eventoAtual)){setMsg('Abrindo checkout do Paddle...','');await abrirCheckoutPaddle(tx);history.replaceState({},document.title,'pagamento.html?evento='+encodeURIComponent(id))}}catch(e){setMsg('Erro: '+(AudescErros.mensagem(e, 'não foi possível carregar o evento.')),'error')}}
 function rotuloUnidadePagamento(ev){
  const locais=window.AUDESC_UNIDADES_ADMINISTRATIVAS||{};
  return locais[ev.pais]?.rotulo || 'Unidade administrativa';
@@ -195,7 +195,7 @@ function renderEvento(ev){
   <p><strong>País:</strong> ${t(ev.pais)}</p>
   <p><strong>Unidade administrativa:</strong> ${t(ev.uf)}</p>
   ${usaTransmissao?`<p><strong>Sala:</strong> ${t(ev.sala_codigo)}</p><p><strong>Senha do transmissor:</strong> ${t(ev.senha_transmissor)}</p>`:''}
-  ${!mensagemSemCobranca&&!cobrancaManual?`<p><strong>Gateway de pagamento:</strong> ${gatewayPagamento()==='asaas'?'Asaas Sandbox':gatewayPagamento()==='mercadopago'?'Mercado Pago':'Paddle'}</p>`:''}
+  ${!mensagemSemCobranca&&!cobrancaManual?`<p><strong>Gateway de pagamento:</strong> ${gatewayPagamento()==='asaas'?'Asaas Sandbox':gatewayPagamento()==='stripe'?'Stripe Sandbox':gatewayPagamento()==='mercadopago'?'Mercado Pago':'Paddle'}</p>`:''}
   ${calculoAtual&&!cobrancaManual?`
   ${resumoPacote}
   ${detalhesValores}
@@ -239,6 +239,21 @@ async function pagar(){
  if(semCobranca){renderEvento(eventoAtual);setMsg(semCobranca,'');return;}
  if(window.AudescCobrancaPagamento.manual(calculoAtual)){renderEvento(eventoAtual);setMsg('Confira abaixo as informações de cobrança deste evento.','');return;}
  const gateway = gatewayPagamento();
+ if(gateway === 'stripe'){
+  if(pagamentoIniciado)return;
+  pagamentoIniciado=true;
+  setMsg('Criando pagamento simulado na Stripe Sandbox...','');
+  try{
+   const r=await fetch(API+'/pagamentos/stripe/criar-sessao',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+session.access_token},body:JSON.stringify({evento_id:eventoAtual.id,cupom:cupomAtual})});
+   const data=await r.json();
+   if(!r.ok)throw AudescErros.resposta(new Error(data.error||'Erro ao iniciar pagamento na Stripe.'),data,r.status);
+   if(data.ja_pago){eventoAtual.status_pagamento='pago';renderEvento(eventoAtual);setMsg('Este evento já está marcado como pago.','success');return;}
+   const url=new URL(data.checkout_url);
+   if(url.protocol!=='https:'||url.hostname!=='checkout.stripe.com')throw new Error('Link de pagamento Stripe inválido.');
+   setMsg('Redirecionando para Stripe Sandbox. Use somente dados de teste.','');
+   window.location.href=url.href;return;
+  }catch(e){pagamentoIniciado=false;setMsg('Erro ao iniciar pagamento na Stripe: '+AudescErros.mensagem(e),'error');return;}
+ }
  if(gateway==='asaas'){
   if(pagamentoIniciado)return;
   pagamentoIniciado=true;
