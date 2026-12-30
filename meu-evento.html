@@ -53,6 +53,10 @@ function esc(s){return String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&l
 function descricaoParagrafosHtml(texto){return String(texto??'').split(/\r\n?|\n/).map(p=>p.trim()).filter(Boolean).map(p=>'<p>'+esc(p)+'</p>').join('')}
 function attr(s){return esc(s).replace(/"/g,'&quot;')}
 function setMsg(m,c){const e=document.getElementById('status');e.textContent=m;e.className='msg'+(c?' '+c:'')}
+const filtroOrigem=new URLSearchParams(location.search).get('filtro');
+if(['todos','liberados'].includes(filtroOrigem)){
+ document.querySelector('a[href="meus-eventos.html"]').href='meus-eventos.html?filtro='+filtroOrigem;
+}
 function idEvento(){const p=new URLSearchParams(location.search);return p.get('id')||p.get('evento')}
 function podeEditar(ev){return ev&&ev.status_pagamento!=='pago'&&ev.status_operacao!=='liberado'}
 function edicaoAtiva(){return podeEditar(eventoAtual)&&modoEdicao}
@@ -84,6 +88,9 @@ function servicoSomenteDivulgacao(servico){return !!(window.AUDESC_CONFIG?.servi
 function servicoSomenteProfissional(servico){return !!(window.AUDESC_CONFIG?.servicos.temProfissional(servico) ?? (servico==='somente_audiodescritor'||servico==='somente_consultor'))}
 function mensagemCobrancaSemAcao(ev){
  if(ev?.estado_cobranca==='valor_nao_confirmado') return 'Valor ainda não confirmado.';
+ if(ev?.estado_cobranca==='sem_cobranca' && ev.tipo_evento==='publico' && ev.status_publicacao==='pendente'){
+  return 'Não há pagamento a fazer. A publicação aguarda análise da curadoria e a operação depende da liberação pela equipe do Audesc.';
+ }
  if(ev?.estado_cobranca==='sem_cobranca') return 'Não há pagamento a fazer. O evento aguarda liberação pela equipe do Audesc.';
  return '';
 }

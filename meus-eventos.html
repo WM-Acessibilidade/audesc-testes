@@ -101,6 +101,9 @@ function nomeServicoEvento(ev){
 }
 function mensagemCobrancaSemAcao(ev){
  if(ev?.estado_cobranca==='valor_nao_confirmado') return 'Valor ainda não confirmado.';
+ if(ev?.estado_cobranca==='sem_cobranca' && ev.tipo_evento==='publico' && ev.status_publicacao==='pendente'){
+  return 'Não há pagamento a fazer. A publicação aguarda análise da curadoria e a operação depende da liberação pela equipe do Audesc.';
+ }
  if(ev?.estado_cobranca==='sem_cobranca') return 'Não há pagamento a fazer. O evento aguarda liberação pela equipe do Audesc.';
  return '';
 }
@@ -236,6 +239,8 @@ document.getElementById('reenviarOtpMeus').onclick=async()=>{
 };
 
 function mostrarLogin(){
+ document.getElementById('filtroPendentes').checked=true;
+ guardarFiltroEventos();
  document.getElementById('loginBox').hidden=false;
  document.getElementById('eventosBox').hidden=true;
 }
@@ -257,15 +262,31 @@ function sincronizarFiltroEventos(){
  if(filtroRenderizado===null || document.getElementById('eventosBox').hidden) return;
  if(obterFiltroAtual()!==filtroRenderizado) renderEventos(eventosCache);
 }
+// Cada entrada do histórico mantém seu filtro, sem preferência global.
+function guardarFiltroEventos(){
+ try{
+  const url=new URL(location.href);
+  url.searchParams.delete('filtro');
+  history.replaceState({...history.state,filtroEventos:obterFiltroAtual()},'',url);
+ }catch(e){ /* A lista continua funcional se o histórico estiver indisponível. */ }
+}
+function restaurarFiltroEventos(){
+ const filtro=history.state?.filtroEventos ?? new URLSearchParams(location.search).get('filtro');
+ const opcao=[...document.querySelectorAll('input[name="filtroEventos"]')].find(item=>item.value===filtro);
+ (opcao || document.getElementById('filtroPendentes')).checked=true;
+ sincronizarFiltroEventos();
+}
 function configurarFiltrosEventos(){
+ restaurarFiltroEventos();
+ guardarFiltroEventos();
  const opcoes=[...document.querySelectorAll('input[name="filtroEventos"]')];
  opcoes.forEach(opcao=>{
   opcao.addEventListener('change',()=>{
-   if(opcao.checked) sincronizarFiltroEventos();
+   if(opcao.checked){ guardarFiltroEventos(); sincronizarFiltroEventos(); }
   });
  });
  // O navegador pode restaurar os radios após pageshow, sem emitir change.
- window.addEventListener('pageshow',()=>setTimeout(sincronizarFiltroEventos,0));
+ window.addEventListener('pageshow',()=>setTimeout(restaurarFiltroEventos,0));
 }
 function atualizarContadores(total, pendentes, liberados){
  const itens=[
@@ -307,7 +328,7 @@ function renderEventos(eventos){
  function card(ev){
   return `
   <section class="card">
-   <h3><a href="${ev.tipo_evento==='publico' && ev.status_operacao==='liberado' && ev.status_publicacao==='aprovado' ? 'evento.html?id='+encodeURIComponent(ev.id) : 'meu-evento.html?id='+encodeURIComponent(ev.id)}">${t(ev.titulo_publicado||ev.titulo_original)}</a></h3>
+   <h3><a href="${ev.tipo_evento==='publico' && ev.status_operacao==='liberado' && ev.status_publicacao==='aprovado' ? 'evento.html?id='+encodeURIComponent(ev.id) : 'meu-evento.html?id='+encodeURIComponent(ev.id)+(filtroAtual==='pendentes'?'':'&amp;filtro='+filtroAtual)}">${t(ev.titulo_publicado||ev.titulo_original)}</a></h3>
    <p class="status">
     Publicação: ${t(ev.status_publicacao)} |
     Pagamento: ${t(ev.status_pagamento)} |
