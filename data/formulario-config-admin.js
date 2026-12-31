@@ -281,7 +281,7 @@
       for (const [id] of CAMPOS) {
         const visivel = [...document.querySelectorAll('input[name="campo_visivel"]')]
           .find(input => input.value === id)?.checked !== false;
-        const obrigatorio = [...document.querySelectorAll('input[name="campo_obrigatorio"]')]
+        const obrigatorio = visivel && [...document.querySelectorAll('input[name="campo_obrigatorio"]')]
           .find(input => input.value === id)?.checked === true;
         campos[id] = { visivel, obrigatorio };
       }
@@ -422,7 +422,8 @@
       const efetivos = Modelo.camposEfetivos();
       Elementos.camposBox.innerHTML = CAMPOS.map(([id, nome]) => {
         const configuracao = efetivos[id] || { visivel: true, obrigatorio: false };
-        return `<div class="panel"><strong>${Util.esc(nome)}</strong><label class="check"><input type="checkbox" name="campo_visivel" value="${Util.esc(id)}" ${configuracao.visivel !== false ? 'checked' : ''}>Exibir campo</label><label class="check"><input type="checkbox" name="campo_obrigatorio" value="${Util.esc(id)}" ${configuracao.obrigatorio ? 'checked' : ''}>Tornar obrigatório</label></div>`;
+        const visivel = configuracao.visivel !== false;
+        return `<div class="panel"><strong>${Util.esc(nome)}</strong><label class="check"><input type="checkbox" name="campo_visivel" value="${Util.esc(id)}" ${visivel ? 'checked' : ''}>Exibir campo</label><label class="check"><input type="checkbox" name="campo_obrigatorio" value="${Util.esc(id)}" ${!visivel ? 'disabled' : configuracao.obrigatorio ? 'checked' : ''}>Tornar obrigatório</label></div>`;
       }).join('');
     },
 
@@ -762,7 +763,17 @@
         .catch(erro => Util.setStatus('Erro: ' + AudescErros.mensagem(erro), 'error'));
       const atualizarEdicao = () => { Render.preview(); Pendencias.atualizar(); };
       Elementos.servicosBox.addEventListener('change', atualizarEdicao);
-      Elementos.camposBox.addEventListener('change', atualizarEdicao);
+      Elementos.camposBox.addEventListener('change', evento => {
+        if(evento.target.name === 'campo_visivel'){
+          const obrigatorio = [...document.querySelectorAll('input[name="campo_obrigatorio"]')]
+            .find(input => input.value === evento.target.value);
+          if(obrigatorio){
+            obrigatorio.disabled = !evento.target.checked;
+            if(obrigatorio.disabled) obrigatorio.checked = false;
+          }
+        }
+        atualizarEdicao();
+      });
       Elementos.limitesBox.addEventListener('input', atualizarEdicao);
       Elementos.limitesBox.addEventListener('change', atualizarEdicao);
       Elementos.servicoRegras.addEventListener('change', () => {
