@@ -13,6 +13,7 @@ input,textarea,select,button{font:inherit}
 input,textarea,select{width:100%;box-sizing:border-box;padding:10px;margin-top:5px;border:1px solid #999;border-radius:8px;background:#fff;color:#111}
 textarea{min-height:140px}
 button{margin:8px 8px 0 0;padding:10px 14px;border:0;border-radius:8px;cursor:pointer;font-weight:700;background:#111;color:#fff}
+button:disabled{opacity:.55;cursor:not-allowed}
 button.secondary{background:#555}.danger{background:#9b0000}.ok{background:#126b2e}
 .status{margin-top:12px;padding:10px;border-radius:8px;border:1px solid #aaa;background:#f0f0f0}
 .success{border-color:#237a3b;background:#e8f6ec}.error{border-color:#a40000;background:#fff0f0}
@@ -76,6 +77,7 @@ button.secondary{background:#555}.danger{background:#9b0000}.ok{background:#126b
 <button type="button" onclick="alterarStatus('confiavel')" class="ok">Classificar como confiável</button>
 <button type="button" onclick="alterarStatus('comum')" class="secondary">Classificar como comum</button>
 <button type="button" onclick="alterarStatus('bloqueado')" class="danger">Bloquear</button>
+<button type="button" id="alternarNotificacoesBtn" onclick="alternarNotificacoes()" class="secondary" disabled>Alternar notificações ativas</button>
 <button type="button" onclick="excluirSelecionados()" class="danger">Excluir selecionados</button>
 </p>
 
@@ -104,6 +106,7 @@ const API_URL='https://audesc-events-api-testes.onrender.com';
 const SESSION_KEY='audesc_admin_session_v1';
 let ADMIN_TOKEN='';
 let emails=[];
+let alterandoNotificacoes=false;
 
 function status(id,msg,cls){const el=document.getElementById(id);if(!el)return;el.className='status'+(cls?' '+cls:'');el.textContent='';requestAnimationFrame(()=>{el.textContent=msg})}
 function esc(s){return String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[m]))}
@@ -154,8 +157,20 @@ function filtrar(){
   return e.status===f;
  });
 }
+function planoNotificacoes(){
+ const selecionadas=new Set(selecionados());
+ const ativar=[],desativar=[];
+ for(const e of emails){
+  if(!selecionadas.has(e.email)||!e.origem_notificacoes)continue;
+  if(e.notificacoes_ativas)desativar.push(e.email);
+  else if(e.notificacoes_validadas)ativar.push(e.email);
+ }
+ return {ativar,desativar,ignoradas:selecionadas.size-ativar.length-desativar.length};
+}
 function renderResumo(){
  document.getElementById('resumo').textContent=`Total: ${emails.length}. Exibidos: ${filtrar().length}. Selecionados: ${selecionados().length}.`;
+ const plano=planoNotificacoes();
+ document.getElementById('alternarNotificacoesBtn').disabled=alterandoNotificacoes||!(plano.ativar.length+plano.desativar.length);
 }
 function atualizarSelecao(c){renderResumo();status('status',c.checked?'E-mail selecionado.':'E-mail removido da seleção.','success')}
 function render(){
@@ -207,6 +222,26 @@ async function alterarStatus(novoStatus){
  if(!lista.length){status('status','Selecione ao menos um e-mail.','error');return}
  try{await api('/admin/emails/status',{method:'PATCH',body:JSON.stringify({emails:lista,status:novoStatus})});await carregar();const rotulo=novoStatus==='confiavel'?'confiável':novoStatus==='bloqueado'?'bloqueado':'comum';status('status',`${lista.length} e-mail${lista.length===1?'':'s'} classificado${lista.length===1?'':'s'} como ${rotulo} com sucesso.`,'success')}
  catch(e){status('status','Erro: '+AudescErros.mensagem(e),'error')}
+}
+async function alternarNotificacoes(){
+ if(alterandoNotificacoes)return;
+ const plano=planoNotificacoes();
+ if(!plano.ativar.length&&!plano.desativar.length){
+  status('status','Selecione e-mails cadastrados para notificações e já validados, ou com notificações ativas.','error');return;
+ }
+ const resumo=`Ativar: ${plano.ativar.length}. Desativar: ${plano.desativar.length}.`;
+ const ignorados=plano.ignoradas?` Ignorados por não possuírem cadastro validado para notificações: ${plano.ignoradas}.`:'';
+ if(!confirm(`Alternar notificações ativas? ${resumo}${ignorados} A validação do e-mail e a classificação serão mantidas.`))return;
+ alterandoNotificacoes=true;
+ renderResumo();
+ try{
+  const data=await api('/admin/emails/notificacoes',{method:'PATCH',body:JSON.stringify({ativar:plano.ativar,desativar:plano.desativar})});
+  await carregar();
+  status('status',`Notificações atualizadas. Ativadas: ${data.ativadas}. Desativadas: ${data.desativadas}. Não alteradas: ${Number(data.ignoradas||0)+plano.ignoradas}.`,'success');
+ }catch(e){
+  try{await carregar();}catch(_e){}
+  status('status','Não foi possível concluir todas as alterações. Confira a lista atualizada. '+AudescErros.mensagem(e),'error');
+ }finally{alterandoNotificacoes=false;renderResumo();}
 }
 async function excluirSelecionados(){
  const lista=selecionados();
