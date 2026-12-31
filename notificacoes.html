@@ -54,7 +54,7 @@ window.AUDESC_LOCAIS?.preencherSelectPaises(paisPreferencia, paisPreferencia?.va
 paisPreferencia.addEventListener('change',atualizarPreferenciaLocal);
 ufPreferencia.addEventListener('change',atualizarCodigosPreferencia);
 atualizarPreferenciaLocal();
-let emailPendente='';
+let emailPendente='',solicitacaoPendente='';
 
 function statusCodigo(m,c){
  const el=document.getElementById('codigoStatus');
@@ -70,12 +70,15 @@ function concluirConfirmacao(mensagem){
  document.getElementById('codigoPanel').classList.add('hidden');
  document.getElementById('codigoOtp').value='';
  emailPendente='';
+ solicitacaoPendente='';
  statusCodigo('Aguardando o código.','');
  st(mensagem,'success');
  document.getElementById('status').focus();
 }
 function urlConfirmacao(){
- return location.origin+location.pathname.replace('notificacoes.html','notificacoes-confirmadas.html');
+ const url=new URL(location.origin+location.pathname.replace('notificacoes.html','notificacoes-confirmadas.html'));
+ url.searchParams.set('solicitacao',solicitacaoPendente);
+ return url.href;
 }
 async function enviarLinkECodigo(email){
  const {error}=await sb.auth.signInWithOtp({
@@ -88,7 +91,8 @@ async function ativarNotificacoesComSessao(session){
  if(!session?.access_token)throw new Error('O Supabase não retornou uma sessão válida.');
  const r=await fetch(API_URL+'/notificacoes/ativar',{
   method:'POST',
-  headers:{'Content-Type':'application/json','Authorization':'Bearer '+session.access_token}
+  headers:{'Content-Type':'application/json','Authorization':'Bearer '+session.access_token},
+  body:JSON.stringify({solicitacao_id:solicitacaoPendente})
  });
  const j=await r.json().catch(()=>({}));
  if(!r.ok)throw AudescErros.resposta(new Error(j.error||'Não foi possível ativar as notificações.'), j, r.status);
@@ -102,7 +106,7 @@ document.getElementById('codigoOtp').addEventListener('input',e=>{
 document.getElementById('validarCodigoBtn').onclick=async()=>{
  const btn=document.getElementById('validarCodigoBtn');
  const token=String(document.getElementById('codigoOtp').value||'').replace(/\D/g,'');
- if(!emailPendente){
+ if(!emailPendente||!solicitacaoPendente){
   statusCodigo('Informe o e-mail novamente e solicite a confirmação.','error');
   return;
  }
@@ -127,7 +131,7 @@ document.getElementById('validarCodigoBtn').onclick=async()=>{
 
 document.getElementById('reenviarCodigoBtn').onclick=async()=>{
  const btn=document.getElementById('reenviarCodigoBtn');
- if(!emailPendente){
+ if(!emailPendente||!solicitacaoPendente){
   statusCodigo('Informe novamente o e-mail no formulário antes de reenviar.','error');
   return;
  }
@@ -147,7 +151,7 @@ document.getElementById('formPrefs').onsubmit=async(e)=>{
  e.preventDefault();
  const btn=document.getElementById('submitBtn');
  btn.disabled=true;
- st('Salvando preferências...','');
+ st('Preparando confirmação das preferências...','');
  atualizarCodigosPreferencia();
  const data=Object.fromEntries(new FormData(e.target).entries());
  data.receber_todos=false;
@@ -160,16 +164,15 @@ document.getElementById('formPrefs').onsubmit=async(e)=>{
   const j=await r.json().catch(()=>({}));
   if(!r.ok)throw AudescErros.resposta(new Error(j.error||'Não foi possível salvar.'), j, r.status);
 
+  if(!j.solicitacao_id)throw new Error('Não foi possível iniciar uma nova confirmação.');
   emailPendente=String(data.email||'').trim().toLowerCase();
+  solicitacaoPendente=j.solicitacao_id;
+  document.getElementById('codigoOtp').value='';
+  await enviarLinkECodigo(emailPendente);
+  mostrarCodigo();
+  st('Enviamos um e-mail com um link e um código de 6 dígitos. As preferências só serão aplicadas após a confirmação.','success');
+  statusCodigo('Digite o código de 6 dígitos recebido ou use o link enviado no mesmo e-mail.','');
 
-  if(j.ja_validado){
-   concluirConfirmacao('E-mail já validado. Suas preferências foram atualizadas com sucesso.');
-  }else{
-   await enviarLinkECodigo(emailPendente);
-   mostrarCodigo();
-   st('Enviamos um e-mail com duas opções de confirmação: um link e um código de 6 dígitos. Use a opção que preferir.','success');
-   statusCodigo('Digite o código de 6 dígitos recebido ou, se preferir, use o link enviado no mesmo e-mail.','');
-  }
  }catch(err){
   st('Erro: '+(AudescErros.mensagem(err, 'não foi possível salvar.')),'error');
  }finally{
