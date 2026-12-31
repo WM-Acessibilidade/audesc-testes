@@ -27,7 +27,7 @@ const SUPABASE_URL='https://vdtwfqnjfqswliefwccx.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY='sb_publishable_tWszpsCEaIPcM3BDbqls1A_ULBnfV_H';
 const sb=supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
 const SESSION_MAX_MINUTES=120;
-let eventoAtual=null,paddleInicializado=false,pagamentoIniciado=false,monitoramentoPagamento=false,calculoAtual=null;
+let eventoAtual=null,paddleInicializado=false,pagamentoIniciado=false,monitoramentoPagamento=false,calculoAtual=null,aguardandoStripe=false;
 function t(v){return v||'—'}
 function setMsg(msg,cls){const el=document.getElementById('status');el.textContent=msg;el.className='msg'+(cls?' '+cls:'')}
 function sessionAgeMinutes(session){const raw=session?.user?.last_sign_in_at||session?.created_at||session?.expires_at;if(!raw)return 999999;const base=new Date(raw).getTime();if(!base||Number.isNaN(base))return 999999;return (Date.now()-base)/60000}
@@ -151,7 +151,75 @@ function mensagemCobrancaSemAcao(ev,calculo){
  if(ev?.status_pagamento==='dispensado') return 'Não há pagamento a fazer.';
  return '';
 }
-async function carregar(){const retornoStripe=new URLSearchParams(location.search).get('stripe_retorno');if(retornoStripe==='sucesso')setMsg('Aguardando confirmação do pagamento de teste pela Stripe.','');else if(retornoStripe==='cancelado')setMsg('Pagamento de teste cancelado.','');const id=new URLSearchParams(location.search).get('evento');if(!id){setMsg('Evento não informado.','error');return}const {data}=await sb.auth.getSession();const session=data?.session;if(!session||sessionAgeMinutes(session)>SESSION_MAX_MINUTES){await sb.auth.signOut();setMsg('Por segurança, acesse novamente a página Meus Eventos e solicite um novo link de validação.','error');return}try{const r=await fetch(API+'/meus-eventos/'+encodeURIComponent(id),{headers:{'Authorization':'Bearer '+session.access_token}});const data=await r.json();if(!r.ok)throw AudescErros.resposta(new Error(data.error||'Erro ao carregar evento.'), data, r.status);eventoAtual=data.evento;if(!pagamentoBloqueadoPorAgenda(eventoAtual)&&!mensagemCobrancaSemAcao(eventoAtual)){await calcularPagamento();}renderEvento(eventoAtual);setMsg(pagamentoBloqueadoPorAgenda(eventoAtual)?mensagemAgenda(eventoAtual):(mensagemCobrancaSemAcao(eventoAtual,calculoAtual)|| (window.AudescCobrancaPagamento.manual(calculoAtual)?'Confira abaixo as informações de cobrança deste evento.':'Confira os dados do evento e prossiga para o pagamento.')),'');const tx=new URLSearchParams(location.search).get('_ptxn');if(tx&&!mensagemCobrancaSemAcao(eventoAtual,calculoAtual)&&!window.AudescCobrancaPagamento.manual(calculoAtual)&&!pagamentoBloqueadoPorAgenda(eventoAtual)){setMsg('Abrindo checkout do Paddle...','');await abrirCheckoutPaddle(tx);history.replaceState({},document.title,'pagamento.html?evento='+encodeURIComponent(id))}}catch(e){setMsg('Erro: '+(AudescErros.mensagem(e, 'não foi possível carregar o evento.')),'error')}}
+async function acompanharConfirmacaoStripe(){
+ if(monitoramentoPagamento)return;
+ monitoramentoPagamento=true;
+ try{
+  for(let i=0;i<12;i++){
+   await new Promise(resolve=>setTimeout(resolve,5000));
+   let ev;
+   try{ev=await buscarEventoAtualizado();}catch(_e){continue;}
+   if(!ev)continue;
+   eventoAtual=ev;
+   if(ev.status_pagamento==='pago'){
+    aguardandoStripe=false;
+    renderEvento(ev);
+    setMsg('Pagamento confirmado. Os dados do evento foram atualizados.','success');
+    return;
+   }
+   if(pagamentoBloqueadoPorAgenda(ev)||ev.status_pagamento==='cancelado'){
+    aguardandoStripe=false;
+    renderEvento(ev);
+    setMsg(pagamentoBloqueadoPorAgenda(ev)?mensagemAgenda(ev):'Pagamento cancelado.','');
+    return;
+   }
+  }
+  setMsg('A confirmação do pagamento de teste pela Stripe ainda está pendente. Volte para Meus Eventos ou atualize esta página em instantes. Não inicie outro pagamento até a confirmação.','');
+ }finally{monitoramentoPagamento=false;}
+}
+async function carregar(){
+ const parametros=new URLSearchParams(location.search);
+ const retornoStripe=parametros.get('stripe_retorno');
+ const id=parametros.get('evento');
+ if(!id){setMsg('Evento não informado.','error');return;}
+ const {data}=await sb.auth.getSession();
+ const session=data?.session;
+ if(!session||sessionAgeMinutes(session)>SESSION_MAX_MINUTES){
+  await sb.auth.signOut();
+  setMsg('Por segurança, acesse novamente a página Meus Eventos e solicite um novo link de validação.','error');
+  return;
+ }
+ try{
+  const r=await fetch(API+'/meus-eventos/'+encodeURIComponent(id),{headers:{'Authorization':'Bearer '+session.access_token}});
+  const corpo=await r.json();
+  if(!r.ok)throw AudescErros.resposta(new Error(corpo.error||'Erro ao carregar evento.'),corpo,r.status);
+  eventoAtual=corpo.evento;
+  if(eventoAtual.status_pagamento==='pago'){
+   renderEvento(eventoAtual);
+   setMsg('Pagamento confirmado. Os dados do evento estão atualizados.','success');
+   return;
+  }
+  const agendaBloqueada=pagamentoBloqueadoPorAgenda(eventoAtual);
+  const tentativaStripe=eventoAtual.pagamento_provedor==='stripe'&&!!eventoAtual.pagamento_referencia;
+  if(retornoStripe==='sucesso'&&tentativaStripe&&!agendaBloqueada&&eventoAtual.status_pagamento==='pendente'){
+   aguardandoStripe=true;
+   renderEvento(eventoAtual);
+   setMsg('Aguardando confirmação do pagamento de teste pela Stripe.','');
+   await acompanharConfirmacaoStripe();
+   return;
+  }
+  if(!agendaBloqueada&&!mensagemCobrancaSemAcao(eventoAtual)){await calcularPagamento();}
+  renderEvento(eventoAtual);
+  const aviso=agendaBloqueada?mensagemAgenda(eventoAtual):(mensagemCobrancaSemAcao(eventoAtual,calculoAtual)||(window.AudescCobrancaPagamento.manual(calculoAtual)?'Confira abaixo as informações de cobrança deste evento.':'Confira os dados do evento e prossiga para o pagamento.'));
+  setMsg(retornoStripe==='cancelado'&&tentativaStripe?'Pagamento de teste cancelado. '+aviso:aviso,'');
+  const tx=parametros.get('_ptxn');
+  if(!retornoStripe&&tx&&!mensagemCobrancaSemAcao(eventoAtual,calculoAtual)&&!window.AudescCobrancaPagamento.manual(calculoAtual)&&!agendaBloqueada){
+   setMsg('Abrindo checkout do Paddle...','');
+   await abrirCheckoutPaddle(tx);
+   history.replaceState({},document.title,'pagamento.html?evento='+encodeURIComponent(id));
+  }
+ }catch(e){setMsg('Erro: '+(AudescErros.mensagem(e, 'não foi possível carregar o evento.')),'error');}
+}
 function rotuloUnidadePagamento(ev){
  const locais=window.AUDESC_UNIDADES_ADMINISTRATIVAS||{};
  return locais[ev.pais]?.rotulo || 'Unidade administrativa';
@@ -195,7 +263,7 @@ function renderEvento(ev){
   <p><strong>País:</strong> ${t(ev.pais)}</p>
   <p><strong>Unidade administrativa:</strong> ${t(ev.uf)}</p>
   ${usaTransmissao?`<p><strong>Sala:</strong> ${t(ev.sala_codigo)}</p><p><strong>Senha do transmissor:</strong> ${t(ev.senha_transmissor)}</p>`:''}
-  ${!mensagemSemCobranca&&!cobrancaManual?`<p><strong>Gateway de pagamento:</strong> ${gatewayPagamento()==='asaas'?'Asaas Sandbox':gatewayPagamento()==='stripe'?'Stripe Sandbox':gatewayPagamento()==='mercadopago'?'Mercado Pago':'Paddle'}</p>`:''}
+  ${!agendaBloqueada&&!mensagemSemCobranca&&!cobrancaManual&&calculoAtual?.plataforma_pagamento?`<p><strong>Gateway de pagamento:</strong> ${gatewayPagamento()==='asaas'?'Asaas Sandbox':gatewayPagamento()==='stripe'?'Stripe Sandbox':gatewayPagamento()==='mercadopago'?'Mercado Pago':'Paddle'}</p>`:''}
   ${calculoAtual&&!cobrancaManual?`
   ${resumoPacote}
   ${detalhesValores}
@@ -207,7 +275,7 @@ function renderEvento(ev){
   <div class="msg">
    <p><strong>${mensagemAgenda(ev)}</strong></p>
    <p>O pagamento ficará disponível somente após confirmação da agenda profissional pela administração do Audesc.</p>
-  </div>`:(mensagemSemCobranca?`<p>${mensagemSemCobranca}</p>`:pagamentoIndisponivel?(calculoAtual.pagamentos_ativos===false?window.AudescCobrancaPagamento.aviso(calculoAtual):`<div class="msg error"><p><strong>Pagamento indisponível para este país.</strong></p><p>A administração precisa ativar uma plataforma e uma moeda compatíveis.</p></div>`):`
+  </div>`:(aguardandoStripe?'<p>A confirmação do pagamento está em processamento. Aguarde a atualização do status.</p>':ev.status_pagamento==='cancelado'?'<p>Pagamento cancelado.</p>':mensagemSemCobranca?`<p>${mensagemSemCobranca}</p>`:pagamentoIndisponivel?(calculoAtual.pagamentos_ativos===false?window.AudescCobrancaPagamento.aviso(calculoAtual):`<div class="msg error"><p><strong>Pagamento indisponível para este país.</strong></p><p>A administração precisa ativar uma plataforma e uma moeda compatíveis.</p></div>`):`
   <div class="msg">
    <label for="cupomInput"><strong>Código promocional</strong></label><br>
    <input id="cupomInput" type="text" value="${calculoAtual?.cupom_codigo||''}" placeholder="Digite o cupom, se houver">
@@ -223,6 +291,7 @@ function renderEvento(ev){
  }
 }
 async function pagar(){
+ if(aguardandoStripe||eventoAtual?.status_pagamento==='pago'||eventoAtual?.status_pagamento==='cancelado')return;
  const {data}=await sb.auth.getSession();
  const session=data?.session;
  if(!session||sessionAgeMinutes(session)>SESSION_MAX_MINUTES){
