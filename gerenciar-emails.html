@@ -12,6 +12,7 @@ label{display:block;font-weight:700;margin-top:12px}
 input,textarea,select,button{font:inherit}
 input,textarea,select{width:100%;box-sizing:border-box;padding:10px;margin-top:5px;border:1px solid #999;border-radius:8px;background:#fff;color:#111}
 textarea{min-height:140px}
+#contentPanel input[type="checkbox"]{width:auto;padding:0;margin-right:6px}
 button{margin:8px 8px 0 0;padding:10px 14px;border:0;border-radius:8px;cursor:pointer;font-weight:700;background:#111;color:#fff}
 button:disabled{opacity:.55;cursor:not-allowed}
 button.secondary{background:#555}.danger{background:#9b0000}.ok{background:#126b2e}
@@ -41,6 +42,25 @@ button.secondary{background:#555}.danger{background:#9b0000}.ok{background:#126b
 
 <section class="panel" id="contentPanel" style="display:none">
 <h2>E-mails cadastrados</h2>
+<section class="card" aria-labelledby="incluirEmailsTitulo">
+<h3 id="incluirEmailsTitulo">Incluir e-mails</h3>
+<label for="novosEmails">E-mail ou lista de e-mails</label>
+<textarea id="novosEmails" rows="4" aria-describedby="novosEmailsAjuda" placeholder="exemplo@dominio.com"></textarea>
+<p class="small" id="novosEmailsAjuda">Separe os endereços por espaço, quebra de linha, vírgula ou ponto e vírgula. Até 500 por vez. E-mails já cadastrados serão ignorados.</p>
+<div class="grid">
+<div><label for="novoPais">País de origem</label><select id="novoPais"><option value="">Não informado</option></select></div>
+<div><label for="novaUnidade" id="novaUnidadeLabel">Unidade administrativa de origem</label><select id="novaUnidade" disabled><option value="">Não informada</option></select></div>
+<div><label for="novoStatus">Classificação</label><select id="novoStatus"><option value="comum">Comum</option><option value="confiavel">Confiável</option><option value="bloqueado">Bloqueado</option></select></div>
+</div>
+<label for="novaObservacao">Observação (opcional)</label><input id="novaObservacao" maxlength="500">
+<label><input type="checkbox" id="novasValidadas" aria-describedby="validacaoAjuda"> Notificações validadas</label>
+<p id="validacaoAjuda" class="small">Marque somente se os endereços já tiverem sido confirmados. Esta opção não concede acesso a contas.</p>
+<label><input type="checkbox" id="novasAtivas" aria-describedby="ativasAjuda" disabled> Notificações ativas</label>
+<p id="ativasAjuda" class="small">Para ativar, confirme a validação e escolha o país de origem. Marque somente se houver autorização para receber avisos de eventos dessa região. Nenhum e-mail será enviado ao incluir.</p>
+<button type="button" id="incluirEmailsBtn" disabled>Incluir e-mails</button>
+<div id="incluirEmailsStatus" class="status" role="status" aria-live="polite" aria-atomic="true">Carregando países disponíveis.</div>
+</section>
+
 <div class="grid">
 <div>
 <label for="busca">Buscar</label>
@@ -101,12 +121,14 @@ button.secondary{background:#555}.danger{background:#9b0000}.ok{background:#126b
 </main>
 
 <script src="/data/mensagens-erros.js?v=1"></script>
+<script src="data/paises-unidades.js"></script>
 <script>
 const API_URL='https://audesc-events-api-testes.onrender.com';
 const SESSION_KEY='audesc_admin_session_v1';
 let ADMIN_TOKEN='';
 let emails=[];
 let alterandoNotificacoes=false;
+let catalogoInclusao=false,inclusaoEmAndamento=false;
 
 function status(id,msg,cls){const el=document.getElementById(id);if(!el)return;el.className='status'+(cls?' '+cls:'');el.textContent='';requestAnimationFrame(()=>{el.textContent=msg})}
 function esc(s){return String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[m]))}
@@ -118,6 +140,64 @@ async function api(path, options={}){
  return json;
 }
 
+function elInclusao(id){return document.getElementById(id);}
+function normalizarListaInclusao(raw){
+ const lista=String(raw||'').trim().split(/[\s,;]+/).filter(Boolean);
+ const validos=lista.map(v=>v.toLowerCase());
+ const invalidos=validos.filter(v=>v.length>254||!/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(v));
+ return {lista:validos,invalidos,unicos:[...new Set(validos)]};
+}
+function sincronizarInclusao(){
+ const ativo=elInclusao('novasAtivas');
+ ativo.disabled=!elInclusao('novasValidadas').checked||!elInclusao('novoPais').value||inclusaoEmAndamento;
+ if(!elInclusao('novasValidadas').checked||!elInclusao('novoPais').value)ativo.checked=false;
+ elInclusao('incluirEmailsBtn').disabled=inclusaoEmAndamento||!catalogoInclusao||!elInclusao('novosEmails').value.trim();
+}
+function atualizarUnidadeInclusao(){
+ const pais=elInclusao('novoPais').value,unidade=elInclusao('novaUnidade');
+ const locais=window.AUDESC_LOCAIS;
+ const opcoes=locais?.opcoesUnidades(pais,{incluirNacional:false})||[];
+ unidade.innerHTML='<option value="">Não informada</option>'+opcoes.map(u=>`<option value="${esc(u.valor)}">${esc(u.nome)}</option>`).join('');
+ unidade.value='';unidade.disabled=!opcoes.length;
+ elInclusao('novaUnidadeLabel').textContent=(locais?.unidadesAdministrativas?.[pais]?.rotulo||'Unidade administrativa')+' de origem';
+ sincronizarInclusao();
+}
+async function carregarPaisesInclusao(){
+ try{
+  const data=await api('/paises-disponiveis');
+  const paises=(data.paises||[]).sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR'));
+  if(!paises.length||!window.AUDESC_LOCAIS) throw new Error('Catálogo não disponível.');
+  const select=elInclusao('novoPais');select.innerHTML='<option value="">Não informado</option>'+paises.map(p=>`<option value="${esc(p.nome)}" data-codigo="${esc(p.codigo_iso)}">${esc(p.nome)}</option>`).join('');
+  select.value='';catalogoInclusao=true;atualizarUnidadeInclusao();
+  status('incluirEmailsStatus','Pronto para incluir e-mails.','');
+ }catch(e){catalogoInclusao=false;sincronizarInclusao();status('incluirEmailsStatus','Não foi possível carregar os países. Atualize a página para tentar novamente.','error');}
+}
+async function incluirEmails(){
+ if(inclusaoEmAndamento||!catalogoInclusao)return;
+ const {lista,invalidos,unicos}=normalizarListaInclusao(elInclusao('novosEmails').value);
+ if(!lista.length||lista.length>500||invalidos.length){
+  status('incluirEmailsStatus',invalidos.length?`Corrija ${invalidos.length} endereço(s) inválido(s) antes de incluir.`:'Informe de 1 a 500 endereços.','error');elInclusao('novosEmails').focus();return;
+ }
+ const pais=elInclusao('novoPais'),unidade=elInclusao('novaUnidade');
+ const validado=elInclusao('novasValidadas').checked,ativo=elInclusao('novasAtivas').checked;
+ const classificacao=elInclusao('novoStatus').value;
+ const payload={emails:lista,pais_codigo:pais.selectedOptions[0]?.dataset.codigo||'',uf:unidade.selectedOptions[0]?.textContent||'',unidade_codigo:unidade.value?window.AUDESC_LOCAIS.codigoUnidade(pais.value,unidade.value,unidade.selectedOptions[0]?.textContent):'',status:classificacao,observacao:elInclusao('novaObservacao').value.trim(),validado,ativo};
+ if(!unidade.value)payload.uf='';
+ const rotulo=elInclusao('novoStatus').selectedOptions[0]?.textContent||classificacao;
+ if(!confirm(`Incluir ${unicos.length} endereço(s), classificação ${rotulo}, país ${pais.value||'não informado'}, unidade ${payload.uf||'não informada'}, notificações validadas: ${validado?'sim':'não'}, ativas: ${ativo?'sim':'não'}? Endereços existentes serão ignorados. Nenhum e-mail será enviado.`))return;
+ inclusaoEmAndamento=true;sincronizarInclusao();
+ try{
+  const data=await api('/admin/emails/incluir',{method:'POST',body:JSON.stringify(payload)});
+  elInclusao('novosEmails').value='';
+  await carregar();
+  status('incluirEmailsStatus',`Incluídos: ${data.incluidos}. Já cadastrados: ${data.ignorados}. Repetidos na lista: ${data.repetidos}.`,'success');
+ }catch(e){status('incluirEmailsStatus','Não foi possível incluir os e-mails: '+AudescErros.mensagem(e),'error');}
+ finally{inclusaoEmAndamento=false;sincronizarInclusao();}
+}
+elInclusao('novoPais').addEventListener('change',atualizarUnidadeInclusao);
+elInclusao('novasValidadas').addEventListener('change',sincronizarInclusao);
+elInclusao('novosEmails').addEventListener('input',sincronizarInclusao);
+elInclusao('incluirEmailsBtn').addEventListener('click',incluirEmails);
 function selecionados(){return [...document.querySelectorAll('.emailCheck:checked')].map(c=>c.value)}
 function chavePais(e){return String(e.primeiro_pais_codigo||e.primeiro_pais||'').trim()}
 function chaveUnidade(e){return String(e.primeira_unidade_codigo||e.primeira_unidade||'').trim()}
@@ -292,6 +372,7 @@ async function entrar(){
   document.getElementById('loginPanel').style.display='none';
   document.getElementById('contentPanel').style.display='';
   await carregar();
+  await carregarPaisesInclusao();
  }catch(e){
   ADMIN_TOKEN='';
   sessionStorage.removeItem(SESSION_KEY);
