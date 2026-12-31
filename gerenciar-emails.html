@@ -97,7 +97,15 @@ button.secondary{background:#555}.danger{background:#9b0000}.ok{background:#126b
 <button type="button" onclick="alterarStatus('confiavel')" class="ok">Classificar como confiável</button>
 <button type="button" onclick="alterarStatus('comum')" class="secondary">Classificar como comum</button>
 <button type="button" onclick="alterarStatus('bloqueado')" class="danger">Bloquear</button>
-<button type="button" id="alternarNotificacoesBtn" onclick="alternarNotificacoes()" class="secondary" disabled>Alternar notificações ativas</button>
+</p>
+<fieldset>
+<legend>Alterar notificações dos e-mails selecionados</legend>
+<label><input type="checkbox" id="alternarAtivas" onchange="renderResumo()"> Alternar notificações ativas</label>
+<label><input type="checkbox" id="alternarValidacao" onchange="renderResumo()"> Alternar validação do e-mail</label>
+<p class="small">Marque uma ou as duas opções. Os avisos só são enviados a endereços com notificações ativas e validadas. Valide somente endereços já confirmados e ative somente com autorização para receber avisos.</p>
+<button type="button" id="alternarNotificacoesBtn" onclick="alternarNotificacoes()" class="secondary" disabled>Aplicar alterações de notificações</button>
+</fieldset>
+<p>
 <button type="button" onclick="excluirSelecionados()" class="danger">Excluir selecionados</button>
 </p>
 
@@ -239,18 +247,25 @@ function filtrar(){
 }
 function planoNotificacoes(){
  const selecionadas=new Set(selecionados());
- const ativar=[],desativar=[];
+ const ativas=document.getElementById('alternarAtivas').checked;
+ const validacao=document.getElementById('alternarValidacao').checked;
+ const alteracoes=[];let ativar=0,desativar=0,validar=0,invalidar=0,criar=0;
  for(const e of emails){
-  if(!selecionadas.has(e.email)||!e.origem_notificacoes)continue;
-  if(e.notificacoes_ativas)desativar.push(e.email);
-  else if(e.notificacoes_validadas)ativar.push(e.email);
+  if(!selecionadas.has(e.email)||(!ativas&&!validacao))continue;
+  const item={email:e.email};
+  if(ativas){item.ativo=!e.notificacoes_ativas;if(item.ativo)ativar++;else desativar++;}
+  if(validacao){item.validado=!e.notificacoes_validadas;if(item.validado)validar++;else invalidar++;}
+  if(!e.origem_notificacoes)criar++;
+  alteracoes.push(item);
  }
- return {ativar,desativar,ignoradas:selecionadas.size-ativar.length-desativar.length};
+ return {alteracoes,ativar,desativar,validar,invalidar,criar};
 }
 function renderResumo(){
  document.getElementById('resumo').textContent=`Total: ${emails.length}. Exibidos: ${filtrar().length}. Selecionados: ${selecionados().length}.`;
  const plano=planoNotificacoes();
- document.getElementById('alternarNotificacoesBtn').disabled=alterandoNotificacoes||!(plano.ativar.length+plano.desativar.length);
+ document.getElementById('alternarAtivas').disabled=alterandoNotificacoes||!selecionados().length;
+ document.getElementById('alternarValidacao').disabled=alterandoNotificacoes||!selecionados().length;
+ document.getElementById('alternarNotificacoesBtn').disabled=alterandoNotificacoes||!plano.alteracoes.length||plano.alteracoes.length>500;
 }
 function atualizarSelecao(c){renderResumo();status('status',c.checked?'E-mail selecionado.':'E-mail removido da seleção.','success')}
 function render(){
@@ -306,21 +321,23 @@ async function alterarStatus(novoStatus){
 async function alternarNotificacoes(){
  if(alterandoNotificacoes)return;
  const plano=planoNotificacoes();
- if(!plano.ativar.length&&!plano.desativar.length){
-  status('status','Selecione e-mails cadastrados para notificações e já validados, ou com notificações ativas.','error');return;
+ if(!plano.alteracoes.length||plano.alteracoes.length>500){
+  status('status','Selecione de 1 a 500 e-mails e marque pelo menos uma das opções de alteração.','error');return;
  }
- const resumo=`Ativar: ${plano.ativar.length}. Desativar: ${plano.desativar.length}.`;
- const ignorados=plano.ignoradas?` Ignorados por não possuírem cadastro validado para notificações: ${plano.ignoradas}.`:'';
- if(!confirm(`Alternar notificações ativas? ${resumo}${ignorados} A validação do e-mail e a classificação serão mantidas.`))return;
+ const resumo=[plano.ativar||plano.desativar?`Ativar: ${plano.ativar}. Desativar: ${plano.desativar}.`:'',plano.validar||plano.invalidar?`Validar: ${plano.validar}. Retirar validação: ${plano.invalidar}.`:'' ].filter(Boolean).join(' ');
+ const novos=plano.criar?` Criar cadastro de notificações para ${plano.criar} endereço(s) sem esse cadastro, usando o local do primeiro evento, quando conhecido.`:'';
+ if(!confirm(`Aplicar alterações de notificações? ${resumo}${novos} Confirme somente endereços verificados e autorizações de recebimento. Nenhum e-mail será enviado agora. Classificação e demais dados existentes serão mantidos.`))return;
  alterandoNotificacoes=true;
  renderResumo();
  try{
-  const data=await api('/admin/emails/notificacoes',{method:'PATCH',body:JSON.stringify({ativar:plano.ativar,desativar:plano.desativar})});
+  const data=await api('/admin/emails/notificacoes/alternar',{method:'PATCH',body:JSON.stringify({alteracoes:plano.alteracoes})});
+  document.getElementById('alternarAtivas').checked=false;
+  document.getElementById('alternarValidacao').checked=false;
   await carregar();
-  status('status',`Notificações atualizadas. Ativadas: ${data.ativadas}. Desativadas: ${data.desativadas}. Não alteradas: ${Number(data.ignoradas||0)+plano.ignoradas}.`,'success');
+  status('status',`Notificações atualizadas. E-mails alterados: ${data.alterados}. Não alterados: ${data.ignorados}. Novos registros de notificações: ${data.criados}.`,'success');
  }catch(e){
   try{await carregar();}catch(_e){}
-  status('status','Não foi possível concluir todas as alterações. Confira a lista atualizada. '+AudescErros.mensagem(e),'error');
+  status('status','Não foi possível concluir as alterações. Confira a lista atualizada. '+AudescErros.mensagem(e),'error');
  }finally{alterandoNotificacoes=false;renderResumo();}
 }
 async function excluirSelecionados(){
