@@ -23,6 +23,7 @@ button.secondary{background:#555}.danger{background:#9b0000}.ok{background:#126b
 .badge{display:inline-block;padding:3px 8px;border-radius:999px;background:#eee;margin-right:6px;font-size:.9rem}
 .badge-confiavel{background:#e8f6ec}.badge-bloqueado{background:#fff0f0}.badge-comum{background:#eee}
 .small{font-size:.95rem;color:#444}
+#novosEmailsErrosLista{overflow-wrap:anywhere}
 </style>
 </head>
 <body><aside aria-label="Ambiente de testes" style="padding:12px;background:#fff3b0;color:#111;border:2px solid #333;font:1rem system-ui"><strong>AUDESC — AMBIENTE DE TESTES.</strong> Use somente dados fictícios e a senha exclusiva de testes.</aside>
@@ -47,6 +48,11 @@ button.secondary{background:#555}.danger{background:#9b0000}.ok{background:#126b
 <label for="novosEmails">E-mail ou lista de e-mails</label>
 <textarea id="novosEmails" rows="4" aria-describedby="novosEmailsAjuda" placeholder="exemplo@dominio.com"></textarea>
 <p class="small" id="novosEmailsAjuda">Separe os endereços por espaço, quebra de linha, vírgula ou ponto e vírgula. Até 500 por vez. E-mails já cadastrados serão ignorados.</p>
+<div id="novosEmailsErros" class="status error" hidden>
+<h4 id="novosEmailsErrosTitulo">Endereços inválidos</h4>
+<p id="novosEmailsErrosResumo">Confira os endereços abaixo pela posição na lista e corrija-os no campo de e-mails.</p>
+<ol id="novosEmailsErrosLista" aria-labelledby="novosEmailsErrosTitulo"></ol>
+</div>
 <div class="grid">
 <div><label for="novoPais">País de origem</label><select id="novoPais"><option value="">Não informado</option></select></div>
 <div><label for="novaUnidade" id="novaUnidadeLabel">Unidade administrativa de origem</label><select id="novaUnidade" disabled><option value="">Não informada</option></select></div>
@@ -152,8 +158,30 @@ function elInclusao(id){return document.getElementById(id);}
 function normalizarListaInclusao(raw){
  const lista=String(raw||'').trim().split(/[\s,;]+/).filter(Boolean);
  const validos=lista.map(v=>v.toLowerCase());
- const invalidos=validos.filter(v=>v.length>254||!/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(v));
+ const invalidos=lista.map((endereco,i)=>({endereco,posicao:i+1})).filter((_,i)=>validos[i].length>254||!/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(validos[i]));
  return {lista:validos,invalidos,unicos:[...new Set(validos)]};
+}
+function limparErrosInclusao(){
+ const campo=elInclusao('novosEmails'), painel=elInclusao('novosEmailsErros');
+ const haviaErros=campo.getAttribute('aria-invalid')==='true';
+ painel.hidden=true;
+ elInclusao('novosEmailsErrosLista').replaceChildren();
+ campo.removeAttribute('aria-invalid');
+ campo.setAttribute('aria-describedby','novosEmailsAjuda');
+ return haviaErros;
+}
+function mostrarErrosInclusao(invalidos){
+ const campo=elInclusao('novosEmails');
+ campo.setAttribute('aria-invalid','true');
+ if(!invalidos.length)return;
+ const lista=elInclusao('novosEmailsErrosLista');
+ invalidos.forEach(({posicao,endereco})=>{
+  const item=document.createElement('li');
+  item.textContent='Posição '+posicao+': '+endereco;
+  lista.appendChild(item);
+ });
+ elInclusao('novosEmailsErros').hidden=false;
+ campo.setAttribute('aria-describedby','novosEmailsAjuda novosEmailsErrosResumo');
 }
 function sincronizarInclusao(){
  const ativo=elInclusao('novasAtivas');
@@ -182,9 +210,16 @@ async function carregarPaisesInclusao(){
 }
 async function incluirEmails(){
  if(inclusaoEmAndamento||!catalogoInclusao)return;
+ limparErrosInclusao();
  const {lista,invalidos,unicos}=normalizarListaInclusao(elInclusao('novosEmails').value);
- if(!lista.length||lista.length>500||invalidos.length){
-  status('incluirEmailsStatus',invalidos.length?`Corrija ${invalidos.length} endereço(s) inválido(s) antes de incluir.`:'Informe de 1 a 500 endereços.','error');elInclusao('novosEmails').focus();return;
+ if(!lista.length||lista.length>500){
+  mostrarErrosInclusao([]);
+  status('incluirEmailsStatus','Informe de 1 a 500 endereços.','error');elInclusao('novosEmails').focus();return;
+ }
+ if(invalidos.length){
+  mostrarErrosInclusao(invalidos);
+  status('incluirEmailsStatus',invalidos.length===1?'Há 1 endereço inválido. Confira a lista abaixo do campo de e-mails.':`Há ${invalidos.length} endereços inválidos. Confira a lista abaixo do campo de e-mails.`,'error');
+  elInclusao('novosEmails').focus();return;
  }
  const pais=elInclusao('novoPais'),unidade=elInclusao('novaUnidade');
  const validado=elInclusao('novasValidadas').checked,ativo=elInclusao('novasAtivas').checked;
@@ -204,7 +239,10 @@ async function incluirEmails(){
 }
 elInclusao('novoPais').addEventListener('change',atualizarUnidadeInclusao);
 elInclusao('novasValidadas').addEventListener('change',sincronizarInclusao);
-elInclusao('novosEmails').addEventListener('input',sincronizarInclusao);
+elInclusao('novosEmails').addEventListener('input',()=>{
+ if(limparErrosInclusao())status('incluirEmailsStatus','Lista alterada. Confira os endereços antes de incluir.','');
+ sincronizarInclusao();
+});
 elInclusao('incluirEmailsBtn').addEventListener('click',incluirEmails);
 function selecionados(){return [...document.querySelectorAll('.emailCheck:checked')].map(c=>c.value)}
 function chavePais(e){return String(e.primeiro_pais_codigo||e.primeiro_pais||'').trim()}
