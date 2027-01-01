@@ -10,6 +10,9 @@
 body{font-family:Arial,sans-serif;max-width:1000px;margin:0 auto;padding:20px;line-height:1.5}
 input,button{padding:10px;font-size:1rem}
 button{cursor:pointer;border-radius:8px;border:1px solid #333}
+.pagar-agora{display:inline-block;padding:10px;font-size:1rem;line-height:normal;border:1px solid #333;border-radius:8px;background:#efefef;color:#111;text-decoration:none;cursor:pointer}
+.pagar-agora:focus{outline:3px solid #0645ad;outline-offset:3px}
+.pagar-agora:hover{background:#e2e2e2}
 .card{border:1px solid #ccc;border-radius:8px;padding:16px;margin:16px 0;background:#fff}
 .status{font-weight:bold}
 .msg{padding:12px;border:1px solid #ccc;border-radius:8px;background:#f6f6f6;margin:16px 0}
@@ -342,7 +345,7 @@ function renderEventos(eventos){
    ${ev.sala_codigo?`<p><strong>Sala:</strong> ${t(ev.sala_codigo)}</p>`:''}
    ${ev.senha_transmissor?`<p><strong>Senha do transmissor:</strong> ${t(ev.senha_transmissor)}</p>`:''}
    ${mensagemCobrancaSemAcao(ev) ? `<p>${mensagemCobrancaSemAcao(ev)}</p>` : exigePagamento(ev)
-     ? (mensagemAgendaAntesDePagar(ev) ? `<p>${mensagemAgendaAntesDePagar(ev)}</p>` : `<p><a href="pagamento.html?evento=${ev.id}"><button type="button">Pagar agora</button></a></p>`)
+     ? (mensagemAgendaAntesDePagar(ev) ? `<p>${mensagemAgendaAntesDePagar(ev)}</p>` : `<p><a class="pagar-agora" href="pagamento.html?evento=${encodeURIComponent(ev.id)}">Pagar agora</a></p>`)
      : ''
    }
    ${ev.status_operacao !== 'liberado'
