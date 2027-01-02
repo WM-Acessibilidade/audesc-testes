@@ -724,6 +724,7 @@
           await Persistencia.carregar();
           document.getElementById('limiteEventosPanel').classList.remove('hidden');
           await LimitesEventos.carregar();
+          await window.AudescCredenciaisAdmin?.iniciar(Estado.adminToken);
           Elementos.loginStatus.textContent = 'Acesso administrativo confirmado.';
         } catch (erro) {
           Util.setStatus('Erro: ' + AudescErros.mensagem(erro), 'error');
@@ -732,6 +733,7 @@
             Elementos.configPanel.classList.add('hidden');
             Elementos.paisesPanel.classList.add('hidden');
             document.getElementById('limiteEventosPanel').classList.add('hidden');
+            document.getElementById('credenciaisSalasPanel')?.classList.add('hidden');
             Elementos.loginStatus.textContent = AudescErros.mensagem(erro);
             Elementos.loginStatus.className = 'status error';
           }

@@ -62,6 +62,7 @@ button:disabled{opacity:.55;cursor:not-allowed}button{margin:12px 8px 0 0;paddin
 <div id="limiteEventosStatus" class="status" role="status" aria-live="polite" aria-atomic="true" tabindex="-1">Aguardando carregamento.</div>
 </section>
 
+<section class="panel hidden" id="credenciaisSalasPanel"><details><summary>Gestão de credenciais das salas</summary><p>Preserva os dados históricos do evento. A execução automática ainda está em validação; nenhuma credencial é removida nesta etapa.</p><fieldset id="credenciaisCampos" disabled><legend>Prazo e salas permanentes</legend><label for="credenciaisPrazo">Prazo após o encerramento do evento</label><select id="credenciaisPrazo"><option value="30" >30 dias</option><option value="60" selected>60 dias</option><option value="90" >90 dias</option><option value="120" >120 dias</option><option value="180" >180 dias</option></select><label class="check"><input id="credenciaisAtiva" type="checkbox" disabled> Ativar limpeza automática (indisponível durante a validação)</label><label for="credenciaisSala">Selecionar sala para proteger</label><select id="credenciaisSala"><option value="">Selecione uma sala</option></select><label for="credenciaisOutra">Ou informar outro código de sala</label><input id="credenciaisOutra" maxlength="120" autocomplete="off"><button type="button" id="credenciaisAdicionar">Adicionar sala permanente</button><h3>Salas protegidas</h3><ul id="credenciaisLista"></ul><button type="button" id="credenciaisSalvar">Salvar configurações de credenciais</button></fieldset><button type="button" id="credenciaisRecarregar" class="secondary">Consultar prévia e histórico</button><div id="credenciaisStatus" role="status" aria-live="polite" aria-atomic="true" class="status"></div><h3>Prévia de eventos elegíveis</h3><ul id="credenciaisPrevia"></ul><h3>Histórico de limpezas</h3><ul id="credenciaisHistorico"></ul></details></section>
 <section class="panel hidden" id="configPanel">
 <h2>Local da regra</h2>
 <p class="small">Escolha o país e a unidade administrativa. Se não houver regra específica para esse local, valem as configurações padrão.</p>
@@ -108,6 +109,7 @@ button:disabled{opacity:.55;cursor:not-allowed}button{margin:12px 8px 0 0;paddin
 <script src="data/formulario-schema.js"></script>
 <script src="data/regras-servicos.js"></script>
 <script src="data/config-registry.js"></script>
-<script src="data/formulario-config-admin.js?erros=1&pendencias=1&visibilidade=1"></script>
+<script src="data/credenciais-admin.js?v=1"></script>
+<script src="data/formulario-config-admin.js?erros=1&pendencias=1&visibilidade=1&credenciais=1"></script>
 </body>
 </html>
