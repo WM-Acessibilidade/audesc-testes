@@ -29,9 +29,9 @@
       tell(names[lang] + ': ' + reason + ' Tempo de uso: ' + Math.round((Date.now() - ch.started) / 1000) + ' segundos.');
       if (ch.authorized) {
         const s = get();
-        fetch(API + '/salas/' + encodeURIComponent(s.roomCode) + '/traducao-piloto/release', {
+        (window.AudescContaTransmissao?.fetchSeguro||fetch)(API + '/salas/' + encodeURIComponent(s.roomCode) + '/traducao-piloto/release', {
           method: 'POST', headers: {'Content-Type': 'application/json'},
-          body: JSON.stringify({senha: s.eventPassword, idioma: lang, reserva: ch.reserva})}).catch(() => {});
+          body: JSON.stringify({senha: s.eventPassword, idioma: lang, reserva: ch.reserva})},s.eventPassword).catch(() => {});
       }
     }
     async function startLanguage(lang) {
@@ -46,13 +46,13 @@
       try {
         context ||= new (window.AudioContext || window.webkitAudioContext)();
         await context.resume();
-        const response = await fetch(API + '/salas/' + encodeURIComponent(s.roomCode) + '/traducao-piloto/token', {
+        const response = await (window.AudescContaTransmissao?.fetchSeguro||fetch)(API + '/salas/' + encodeURIComponent(s.roomCode) + '/traducao-piloto/token', {
           method: 'POST', headers: {'Content-Type': 'application/json'},
-          body: JSON.stringify({senha: s.eventPassword, idioma: lang, reserva: ch.reserva})});
+          body: JSON.stringify({senha: s.eventPassword, idioma: lang, reserva: ch.reserva})},s.eventPassword);
         const data = await response.json(); if (!response.ok) throw AudescErros.resposta(new Error(data.error), data, response.status);
         ch.authorized = true; ch.reserva = data.reserva;
         if (ch.closed || version !== generation || room !== currentRoom) {
-          fetch(API + '/salas/' + encodeURIComponent(s.roomCode) + '/traducao-piloto/release', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({senha:s.eventPassword,idioma:lang,reserva:ch.reserva})}).catch(()=>{});
+          (window.AudescContaTransmissao?.fetchSeguro||fetch)(API + '/salas/' + encodeURIComponent(s.roomCode) + '/traducao-piloto/release', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({senha:s.eventPassword,idioma:lang,reserva:ch.reserva})},s.eventPassword).catch(()=>{});
           const latest = channels.get(lang); if (latest === ch) stopLanguage(lang, 'Cancelada.');
           return;
         }

@@ -113,7 +113,7 @@
   async function pedirToken(room, identity, role, password = '') {
     let url = tokenEndpoint + '?room=' + encodeURIComponent(room) + '&identity=' + encodeURIComponent(identity) + '&role=' + encodeURIComponent(role);
     if (password) url += '&password=' + encodeURIComponent(password);
-    const response = await fetch(url);
+    const response = window.AudescContaTransmissao ? await window.AudescContaTransmissao.fetchSeguro(url,{},password) : await fetch(url);
     if (!response.ok) {
       let message = 'Falha ao obter token';
       try { const data = await response.json(); if (data && data.error) message = data.error; } catch(e) {}

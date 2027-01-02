@@ -123,14 +123,17 @@
         </label>
         <label class="field" for="transmitterGender"><span>Gênero</span><select id="transmitterGender"><option value="masculino" selected>Masculino</option><option value="feminino">Feminino</option></select></label>
         <label class="field">
-          <span>Código da sala</span>
-          <input id="existingRoomCode" type="text" required aria-required="true">
+          <span>Código da sala ou e-mail cadastrado</span>
+          <input autocomplete="username" id="existingRoomCode" type="text" required aria-required="true">
         </label>
         <label class="field">
-          <span>Senha de acesso: R + 5 caracteres para audiodescritor ou C + 5 para consultor (senhas anteriores continuam válidas)</span>
-          <input id="eventPassword" type="password" required aria-required="true">
+          <span>Senha da transmissão ou senha da conta</span>
+          <input id="eventPassword" type="password" required aria-required="true" autocomplete="current-password">
+          <small>Senhas de sala: R + 5 caracteres para narrador ou C + 5 para consultor (senhas anteriores continuam válidas).</small>
         </label>
       </div>
+      <div id="contaModo" hidden><label for="contaModoSenha">Tipo de senha ao usar e-mail</label><select id="contaModoSenha"><option value="auto">Identificar automaticamente</option><option value="conta">Senha da conta pessoal</option><option value="sala">Senha da transmissão ou do consultor</option></select></div>
+      <div id="contaEscolha" hidden><label for="contaSala">Transmissão e função disponíveis</label><select id="contaSala"></select><button type="button" id="contaEntrar">Entrar na transmissão selecionada</button></div>
       <div class="actions">
         <button id="startBtn" type="button">Criar sala e iniciar</button>
         <button id="resumeLastRoomBtn" class="secondary" type="button">Retomar última sala</button>
@@ -373,11 +376,13 @@
 
 <script src="/data/mensagens-erros.js?v=1"></script>
 <script src="livekit-config.js"></script>
-<script src="common.js?v=paineis-20261229"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="conta-transmissao.js?v=1"></script>
+<script src="common.js?v=conta-20270102"></script>
 <script src="genero-equipe.js?v=1"></script>
-<script src="traducao-piloto.js?v=2&erros=1"></script>
+<script src="traducao-piloto.js?v=conta-20270102"></script>
 <script src="recuperacao-microfone.js?v=ditado-20261227"></script>
-<script src="consultoria.js?v=paineis-20261229"></script>
+<script src="consultoria.js?v=conta-20270102"></script>
 <script>
 (function() {
   const C = window.AudescLiveCommon;
@@ -442,7 +447,7 @@
     if(!roomCode||!eventPassword||!avaliacaoInstantaneaHabilitada) return;
     try{
       const u=EVENTS_API_URL+'/salas/'+encodeURIComponent(roomCode)+'/avaliacao-instantanea/estado-transmissor?senha='+encodeURIComponent(eventPassword);
-      const r=await fetch(u,{cache:'no-store'});
+      const r=await AudescContaTransmissao.fetchSeguro(u,{cache:'no-store'},eventPassword);
       const j=await r.json();
       if(!r.ok) throw AudescErros.resposta(new Error(j.error||'Não foi possível recuperar o estado da avaliação.'), j, r.status);
       if(j.ativa===false){
@@ -1301,7 +1306,7 @@
   }
   async function pollADEvaluations(){
     if(!currentADEvaluationRequest||!roomCode)return;
-    try{const u=EVENTS_API_URL+'/salas/'+encodeURIComponent(roomCode)+'/avaliacao-instantanea/resumo?senha='+encodeURIComponent(eventPassword)+'&pedido_id='+encodeURIComponent(currentADEvaluationRequest.id);const r=await fetch(u,{cache:'no-store'});const j=await r.json();if(!r.ok)return;renderADEvaluationSummary(j);(j.respostas||[]).forEach(a=>{if(seenADEvaluationIds.has(a.id))return;seenADEvaluationIds.add(a.id);addMessage(rotuloAvaliacaoOuvinte(a),(a.nota)+' de 5 estrelas'+(a.comentario?' — '+a.comentario:''),'avaliacao');});}catch(e){}
+    try{const u=EVENTS_API_URL+'/salas/'+encodeURIComponent(roomCode)+'/avaliacao-instantanea/resumo?senha='+encodeURIComponent(eventPassword)+'&pedido_id='+encodeURIComponent(currentADEvaluationRequest.id);const r=await AudescContaTransmissao.fetchSeguro(u,{cache:'no-store'},eventPassword);const j=await r.json();if(!r.ok)return;renderADEvaluationSummary(j);(j.respostas||[]).forEach(a=>{if(seenADEvaluationIds.has(a.id))return;seenADEvaluationIds.add(a.id);addMessage(rotuloAvaliacaoOuvinte(a),(a.nota)+' de 5 estrelas'+(a.comentario?' — '+a.comentario:''),'avaliacao');});}catch(e){}
   }
   function updateReceiverList() {
     if (!room) return;
@@ -1448,8 +1453,8 @@
   async function setupRoomConnectionInternal(reconnect=false) {
     await validarJanelaTransmissaoAntesDeEntrar();
     let perfilConsultor=false;
-    if(/^C[A-Z0-9]{5}$/i.test(eventPassword)){
-      const resposta=await fetch(EVENTS_API_URL+'/consultoria/identificar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sala:roomCode,senha:eventPassword})});
+    if(/^C[A-Z0-9]{5}$/i.test(eventPassword)||eventPassword==='@conta:consultor'){
+      const resposta=await AudescContaTransmissao.fetchSeguro(EVENTS_API_URL+'/consultoria/identificar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sala:roomCode,senha:eventPassword})},eventPassword);
       const identificado=await resposta.json();if(!resposta.ok)throw new Error(identificado.error||'Senha ou sala inválida.');perfilConsultor=identificado.papel==='consultor';
     }
     if(perfilConsultor){
@@ -1623,13 +1628,21 @@
     await recuperarEstadoAvaliacaoInstantanea().catch(()=>{});
   }
 
+  let contaOpcoes=[],contaSenhaSala='',contaModo='conta';
+  const campoConta=document.getElementById('existingRoomCode'), painelConta=document.getElementById('contaModo'), escolhaConta=document.getElementById('contaEscolha');
+  campoConta.addEventListener('input',()=>{painelConta.hidden=!campoConta.value.includes('@');escolhaConta.hidden=true;contaSenhaSala='';contaOpcoes=[];});
+  async function entrarConta(opcao){roomCode=opcao.sala;eventName=opcao.titulo||eventName;eventPassword=contaModo==='conta'?AudescContaTransmissao.marcador(opcao.papel):contaSenhaSala;contaSenhaSala='';escolhaConta.hidden=true;await setupRoomConnection(false);}
+  document.getElementById('contaEntrar').onclick=async()=>{const op=contaOpcoes[Number(document.getElementById('contaSala').value)];if(!op)return;const btn=document.getElementById('contaEntrar');btn.disabled=true;try{await entrarConta(op)}catch(e){C.setStatus('transmitterStatus','Status: '+AudescErros.mensagem(e,'Não foi possível entrar.'),'warning')}finally{btn.disabled=false;}};
   document.getElementById('startBtn').addEventListener('click', async () => {
+    const botaoEntrada=document.getElementById('startBtn');if(botaoEntrada.disabled)return;botaoEntrada.disabled=true;
     try {
       eventName = C.readValue('eventName') || 'Evento ao vivo';
       transmitterName = C.readValue('transmitterName') || 'transmissor';
       transmitterGender=G.normalizar(C.readValue('transmitterGender'));
+      const identificador=C.readValue('existingRoomCode');
+      if(identificador.includes('@')){const senha=document.getElementById('eventPassword').value;document.getElementById('eventPassword').value='';eventPassword='';contaSenhaSala='';contaOpcoes=[];escolhaConta.hidden=true;if(!senha)throw Error('Informe a senha.');const modo=document.getElementById('contaModoSenha').value;contaModo=modo==='auto'?(/^[A-Z0-9]{6}$/i.test(senha)?'sala':'conta'):modo;contaOpcoes=await AudescContaTransmissao.listar(identificador.trim().toLowerCase(),senha,contaModo);if(!contaOpcoes.length){C.setStatus('transmitterStatus','Não há transmissões autorizadas disponíveis neste horário.','warning');return;}if(contaModo==='sala')contaSenhaSala=senha;if(contaOpcoes.length===1){await entrarConta(contaOpcoes[0]);return;}const sel=document.getElementById('contaSala');sel.replaceChildren(...contaOpcoes.map((op,i)=>new Option(op.titulo+' — '+(op.papel==='consultor'?'Consultor':'Audiodescritor narrador'),String(i))));escolhaConta.hidden=false;sel.focus();C.setStatus('transmitterStatus','Selecione a transmissão e a função desejadas.','success');return;}
       eventPassword = C.readValue('eventPassword');
-      const existingRoom = C.normalizarSala(C.readValue('existingRoomCode'));
+      const existingRoom = C.normalizarSala(identificador);
       if (!existingRoom) {
         C.setStatus('transmitterStatus', 'Status: informe o código da sala.', 'warning');
         document.getElementById('existingRoomCode').focus();
@@ -1646,7 +1659,7 @@
       if(error?.aguardandoJanela){C.setActionStatus('transmitterStatus',error.message,'warning');C.setPassiveStatus('diagnosticBox',error.message,'warning');return;}
       C.setStatus('transmitterStatus', 'Status: erro ao iniciar. ' + (AudescErros.mensagem(error, 'Falha desconhecida.')), 'warning');
       C.setStatus('diagnosticBox', '' + (AudescErros.mensagem(error, 'Falha desconhecida.')), 'warning');
-    }
+    } finally {botaoEntrada.disabled=false;}
   });
   document.getElementById('resumeLastRoomBtn').addEventListener('click', async () => {
     try {
@@ -1689,7 +1702,7 @@
     if(!avaliacaoInstantaneaHabilitada) return;
     if(!await confirmarAcao('Enviar um novo pedido de avaliação para todos os ouvintes atualmente conectados? O pedido ficará disponível até que seja respondido, substituído por um novo pedido ou a transmissão seja encerrada.', 'Pedir avaliação da audiodescrição')) return;
     try{
-      const r=await fetch(EVENTS_API_URL+'/salas/'+encodeURIComponent(roomCode)+'/avaliacao-instantanea/pedidos',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({senha:eventPassword,solicitado_por:transmitterName})});
+      const r=await AudescContaTransmissao.fetchSeguro(EVENTS_API_URL+'/salas/'+encodeURIComponent(roomCode)+'/avaliacao-instantanea/pedidos',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({senha:eventPassword,solicitado_por:transmitterName})},eventPassword);
       const j=await r.json();
       if(!r.ok){
         if(j.proximo_pedido_em) iniciarContagemNovoPedido(j.proximo_pedido_em);
@@ -1741,7 +1754,7 @@
   });
   document.getElementById('endBtn').addEventListener('click', async () => {
     const ok = await confirmarAcao('Deseja encerrar a transmissão e disponibilizar a avaliação aos ouvintes elegíveis?', 'Encerrar transmissão'); if(!ok)return;
-    try{const r=await fetch(EVENTS_API_URL+'/salas/'+encodeURIComponent(roomCode)+'/encerrar-transmissao',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({senha:eventPassword})});const j=await r.json();if(!r.ok)throw AudescErros.resposta(new Error(j.error), j, r.status);broadcastPayload({type:'transmission-ended',evaluationAvailable:j.avaliacao_ativa,expiresAt:j.expira_em});C.setStatus('transmitterStatus','Transmissão encerrada. Avaliação disponibilizada a '+j.elegiveis+' ouvinte(s) elegível(is) por '+j.prazo_minutos+' minutos.','success');}catch(e){C.setStatus('transmitterStatus','A transmissão foi encerrada, mas houve falha ao preparar a avaliação: '+AudescErros.mensagem(e),'warning');}
+    try{const r=await AudescContaTransmissao.fetchSeguro(EVENTS_API_URL+'/salas/'+encodeURIComponent(roomCode)+'/encerrar-transmissao',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({senha:eventPassword})},eventPassword);const j=await r.json();if(!r.ok)throw AudescErros.resposta(new Error(j.error), j, r.status);broadcastPayload({type:'transmission-ended',evaluationAvailable:j.avaliacao_ativa,expiresAt:j.expira_em});C.setStatus('transmitterStatus','Transmissão encerrada. Avaliação disponibilizada a '+j.elegiveis+' ouvinte(s) elegível(is) por '+j.prazo_minutos+' minutos.','success');}catch(e){C.setStatus('transmitterStatus','A transmissão foi encerrada, mas houve falha ao preparar a avaliação: '+AudescErros.mensagem(e),'warning');}
     if(window.AudescConsultoria?.ativo())await AudescConsultoria.finalizarEvento();
     translationPilot.stop();
     // Encerra completamente a sessão local e retorna à tela inicial,

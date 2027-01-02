@@ -343,7 +343,8 @@ function renderEventos(eventos){
    <p><strong>País:</strong> ${t(ev.pais)}</p>
    <p><strong>Unidade administrativa:</strong> ${t(ev.uf)}</p>
    ${ev.local_evento?`<p><strong>Local:</strong> ${t(ev.local_evento)}</p>`:''}
-   ${ev.sala_codigo?`<p><strong>Sala:</strong> ${t(ev.sala_codigo)}</p>`:''}
+   ${ev.sala_codigo?`<p><strong>Sala:</strong> ${t(ev.sala_codigo)}</p>`:'' }
+${(window.AUDESC_CONFIG?.servicos.usaTransmissaoSelecao(ev.servicos_solicitados?.length?ev.servicos_solicitados:ev.tipo_servico)??(ev.tipo_servico==='audesc_transmissao'))?`<p><a href="meu-evento.html?id=${encodeURIComponent(ev.id)}#equipeEvento">Equipe de transmissão</a></p>`:'' }
    ${ev.senha_transmissor?`<p><strong>Senha do transmissor:</strong> ${t(ev.senha_transmissor)}</p>`:''}
    ${mensagemCobrancaSemAcao(ev) ? `<p>${mensagemCobrancaSemAcao(ev)}</p>` : exigePagamento(ev)
      ? (mensagemAgendaAntesDePagar(ev) ? `<p>${mensagemAgendaAntesDePagar(ev)}</p>` : `<p><a class="pagar-agora" href="pagamento.html?evento=${encodeURIComponent(ev.id)}">Pagar agora</a></p>`)

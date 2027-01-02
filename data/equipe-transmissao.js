@@ -1,0 +1,22 @@
+'use strict';
+(function(){
+const API='https://audesc-events-api-testes.onrender.com';
+const papelNome=p=>p==='consultor'?'Audiodescritor consultor':'Audiodescritor narrador';
+function usaTransmissao(servicos){return window.AUDESC_CONFIG?.servicos.usaTransmissaoSelecao(servicos)??(Array.isArray(servicos)?servicos:[servicos]).some(v=>['audesc_transmissao','audesc_com_audiodescritor'].includes(v))}
+function montar(host,{salvar,carregar}={}){
+ let membros=[],editando=-1,busy=false,loaded=!carregar;
+ host.innerHTML='<details><summary>Equipe de transmissão</summary><div><p>Opcional. Autorize narradores e consultores pelo e-mail. O acesso com código e senha da sala continua disponível.</p><label>E-mail do profissional <input class="equipe-email" type="email" autocomplete="off" maxlength="254"></label><label>Função <select class="equipe-papel"><option value="audiodescritor">Audiodescritor narrador</option><option value="consultor">Audiodescritor consultor</option></select></label><button type="button" class="equipe-adicionar">Adicionar membro à equipe</button><div class="equipe-status" role="status" aria-live="polite" aria-atomic="true"></div><ul class="equipe-lista"></ul></div></details>';
+ const $=c=>host.querySelector(c),status=t=>$('.equipe-status').textContent=t,lista=$('.equipe-lista'),email=$('.equipe-email'),papel=$('.equipe-papel'),add=$('.equipe-adicionar');
+ function render(){lista.replaceChildren();for(const [i,m] of membros.entries()){const li=document.createElement('li');li.append(document.createTextNode(m.email+' — '+papelNome(m.papel)+' '));for(const [rotulo,fn] of [['Editar',()=>{editando=i;email.value=m.email;papel.value=m.papel;add.textContent='Salvar alteração';email.focus()}],['Remover',()=>{const novo=membros.filter((_,j)=>i!==j);alterar(novo,'Membro removido.')} ]]){const b=document.createElement('button');b.type='button';b.textContent=rotulo;b.setAttribute('aria-label',rotulo+' '+m.email+', '+papelNome(m.papel));b.onclick=fn;li.append(b)}lista.append(li)}if(!membros.length){const li=document.createElement('li');li.textContent='Nenhum membro vinculado.';lista.append(li)}}
+ async function alterar(novo,msg){if(busy||!loaded){status('Carregue a equipe antes de alterar.');return false;}busy=true;add.disabled=true;try{if(salvar)await salvar(novo);membros=novo;editando=-1;email.value='';add.textContent='Adicionar membro à equipe';render();status(msg);return true}catch(e){status(e.message||'Não foi possível salvar a equipe.');return false}finally{busy=false;add.disabled=false}}
+ add.onclick=async()=>{const e=email.value.trim().toLowerCase(),p=papel.value;if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)){status('Informe um e-mail válido.');email.focus();return;}if(membros.some((m,i)=>i!==editando&&m.email===e&&m.papel===p)){status('Este e-mail já está vinculado nessa função.');return;}let novo=membros.slice();if(editando>=0)novo[editando]={email:e,papel:p};else novo.push({email:e,papel:p});if(novo.length>100){status('Limite de 100 vínculos.');return;}if(await alterar(novo,'Equipe atualizada.'))email.focus()};
+ // Campos opcionais de composição não interferem na validação do formulário principal.
+ email.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();add.click()}});
+ render();
+ async function refresh(){if(!carregar)return;add.disabled=true;try{membros=await carregar();loaded=true;render();status('Equipe carregada.')}catch(e){loaded=false;status((e.message||'Não foi possível carregar a equipe.')+' Feche e reabra o painel para tentar novamente.');return}finally{add.disabled=!loaded}}
+ if(carregar)host.querySelector('details').addEventListener('toggle',()=>{if(host.querySelector('details').open&&!loaded)refresh()});
+ return {get:()=>membros.slice(),clear:()=>{membros=[];editando=-1;email.value='';add.textContent='Adicionar membro à equipe';render()},refresh,pending:()=>email.value.trim()!==''};
+}
+async function request(sb,id,method='GET',membros){const {data,error}=await sb.auth.getSession();if(error||!data?.session)throw new Error('Confirme novamente seu e-mail.');const r=await fetch(API+'/eventos/'+encodeURIComponent(id)+'/equipe-transmissao',{method,headers:{Authorization:'Bearer '+data.session.access_token,'Content-Type':'application/json'},...(membros?{body:JSON.stringify({membros})}:{}),cache:'no-store'});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'Não foi possível acessar a equipe.');return j.membros||[]}
+window.AudescEquipe={montar,request,usaTransmissao};
+})();

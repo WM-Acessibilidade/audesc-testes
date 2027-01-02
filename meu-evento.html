@@ -20,6 +20,7 @@ button,.button-link{display:inline-block;margin:8px 8px 0 0;padding:10px 14px;bo
 <h1>Meu evento</h1>
 <div id="status" class="msg" role="status" aria-live="polite" tabindex="-1">Carregando evento...</div>
 <div id="conteudo"></div>
+<section id="equipeEvento" class="card" hidden></section>
 <section id="consultoriaCredencial" class="card" hidden><h2>Acesso do consultor</h2><p>Repasse esta senha somente ao consultor da transmissão.</p><p id="consultoriaSenha"></p><button id="consultoriaCopiarSenha" type="button">Copiar senha do consultor</button><p id="consultoriaSenhaStatus" role="status" aria-live="polite"></p></section>
 <script src="data/paises-unidades.js"></script>
 <script src="data/paises-disponiveis.js"></script>
@@ -30,6 +31,7 @@ button,.button-link{display:inline-block;margin:8px 8px 0 0;padding:10px 14px;bo
 <script src="data/formulario-schema.js"></script>
 <script src="data/regras-servicos.js"></script>
 <script src="data/config-registry.js"></script>
+<script src="data/equipe-transmissao.js?v=1"></script>
 <script src="data/detectar-alteracoes.js"></script>
 <script>
 const API='https://audesc-events-api-testes.onrender.com';
@@ -116,7 +118,7 @@ async function carregarSenhaConsultor(token){
  document.getElementById('consultoriaSenha').textContent='Senha do consultor: '+j.senha_consultor;area.hidden=false;
  document.getElementById('consultoriaCopiarSenha').onclick=async()=>{try{await navigator.clipboard.writeText(j.senha_consultor);document.getElementById('consultoriaSenhaStatus').textContent='Senha copiada.';}catch{document.getElementById('consultoriaSenhaStatus').textContent='Não foi possível copiar automaticamente. A senha está disponível acima.';}};
  }catch{}}
-async function carregar(){try{await Promise.all([carregarConfiguracaoFormulario(),carregarPaisesCentraisMeuEvento()]);const id=idEvento();if(!id){setMsg('Evento não informado.','error');return}const s=await sessao();const r=await fetch(API+'/meus-eventos/'+encodeURIComponent(id),{headers:{Authorization:'Bearer '+s.access_token}});const j=await r.json();if(!r.ok)throw AudescErros.resposta(new Error(j.error||'Erro ao carregar evento.'), j, r.status);eventoAtual=j.evento;render();carregarSenhaConsultor(s.access_token);setMsg('Evento carregado.','success')}catch(e){setMsg('Erro: '+(AudescErros.mensagem(e, 'não foi possível carregar.')),'error')}}
+async function carregar(){try{await Promise.all([carregarConfiguracaoFormulario(),carregarPaisesCentraisMeuEvento()]);const id=idEvento();if(!id){setMsg('Evento não informado.','error');return}const s=await sessao();const r=await fetch(API+'/meus-eventos/'+encodeURIComponent(id),{headers:{Authorization:'Bearer '+s.access_token}});const j=await r.json();if(!r.ok)throw AudescErros.resposta(new Error(j.error||'Erro ao carregar evento.'), j, r.status);eventoAtual=j.evento;render();const equipeBox=document.getElementById("equipeEvento");if(AudescEquipe.usaTransmissao(servicosEvento(eventoAtual))){equipeBox.hidden=false;const equipe=AudescEquipe.montar(equipeBox,{carregar:()=>AudescEquipe.request(sb,eventoAtual.id),salvar:m=>AudescEquipe.request(sb,eventoAtual.id,"PUT",m)});await equipe.refresh();if(location.hash==="#equipeEvento")equipeBox.querySelector("details").open=true;}else equipeBox.hidden=true;carregarSenhaConsultor(s.access_token);setMsg('Evento carregado.','success')}catch(e){setMsg('Erro: '+(AudescErros.mensagem(e, 'não foi possível carregar.')),'error')}}
 function textoSelecionado(select){if(!select||select.disabled)return '';const opt=select.options[select.selectedIndex];return opt?opt.textContent.replace(/\s*\([^)]*\)\s*$/,'').trim():''}
 function codigoPaisISO(pais){return window.AUDESC_CONFIG?.localizacao.getCodigoPais(pais)||''}
 function codigoUnidadeLocal(pais,uf,ufTexto){return window.AUDESC_CONFIG?.localizacao.getCodigoUnidade(pais,uf,ufTexto)||uf||''}

@@ -143,6 +143,7 @@ button.secondary{background:#555}button[disabled]{opacity:.55}.status{margin-top
 <label for="link_programacao">Link de programação</label><input id="link_programacao" name="link_programacao" type="url" placeholder="https://">
 <label for="link_acessibilidade">Link sobre acessibilidade / audiodescrição</label><input id="link_acessibilidade" name="link_acessibilidade" type="url" placeholder="https://">
 <div class="hidden" aria-hidden="true"><label for="website">Não preencha</label><input id="website" name="website" type="text" tabindex="-1" autocomplete="off"></div>
+<section id="equipeCadastro" class="panel" hidden></section>
 <button id="submitBtn" type="submit">Enviar solicitação</button>
 <div id="status" class="status" role="status" aria-live="polite" tabindex="-1">Aguardando preenchimento.</div>
 </form>
@@ -157,12 +158,14 @@ button.secondary{background:#555}button[disabled]{opacity:.55}.status{margin-top
 <script src="data/formulario-schema.js"></script>
 <script src="data/regras-servicos.js"></script>
 <script src="data/config-registry.js"></script>
+<script src="data/equipe-transmissao.js?v=1"></script>
 <script src="data/localizacao-ip.js"></script>
 <script>
 const API_URL='https://audesc-events-api-testes.onrender.com';
 const SUPABASE_URL='https://vdtwfqnjfqswliefwccx.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY='sb_publishable_tWszpsCEaIPcM3BDbqls1A_ULBnfV_H';
 const sb=supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
+const equipeCadastro=AudescEquipe.montar(document.getElementById("equipeCadastro"));
 const SESSION_MAX_MINUTES=null;
 let accessToken='';
 
@@ -769,7 +772,8 @@ document.getElementById('eventoForm').onsubmit=async(e)=>{
  const session=sessionData?.session;
  if(!session){accessToken='';await sb.auth.signOut();showEmailStep('Sessão não encontrada. Confirme novamente seu e-mail antes de enviar o evento.','error');return}
  accessToken=session.access_token;
- const btn=document.getElementById('submitBtn');btn.disabled=true;setStatus('status','Enviando solicitação...','');
+ if(!document.getElementById('equipeCadastro').hidden&&equipeCadastro.pending()){setStatus('status','Adicione o membro à equipe ou limpe o e-mail ainda não incluído.','error');document.getElementById('equipeCadastro').querySelector('.equipe-email').focus();return;}
+const btn=document.getElementById('submitBtn');btn.disabled=true;setStatus('status','Enviando solicitação...','');
  const camposCfgEnvio=camposConfigFormulario(); const categoriaCfg=camposCfgEnvio.categoria_evento||{visivel:true,obrigatorio:true}; const categoriaSelect=form.querySelector('#categoria_evento'); if(categoriaCfg.visivel!==false&&categoriaCfg.obrigatorio&&!categoriaSelect?.value){categoriaSelect?.focus();btn.disabled=false;setStatus('status','Selecione a categoria do evento.','error');return;} const classificacaoCfg=camposCfgEnvio.classificacao_etaria||{visivel:true,obrigatorio:false}; const classificacaoSelect=form.querySelector('#classificacao_etaria'); if(classificacaoCfg.visivel!==false&&classificacaoCfg.obrigatorio&&!classificacaoSelect?.value){classificacaoSelect?.focus();btn.disabled=false;setStatus('status','Selecione a classificação etária.','error');return;}
  const imagemCfg=camposConfigFormulario().imagem_evento||{visivel:true,obrigatorio:false};if(imagemCfg.visivel!==false&&imagemCfg.obrigatorio&&!imagemEventoArquivo){setStatus('status','Selecione a imagem do evento.','error');btn.disabled=false;return}if(imagemEventoArquivo&&!document.getElementById('imagem_evento_alt').value.trim()){setStatus('status','Informe o texto alternativo da imagem.','error');document.getElementById('imagem_evento_alt').focus();btn.disabled=false;return}const data=Object.fromEntries(new FormData(form).entries());
  const campoDataEvento=form.querySelector('#data_evento');
@@ -803,10 +807,14 @@ document.getElementById('eventoForm').onsubmit=async(e)=>{
  try{
   const r=await fetch(API_URL+'/criar-evento',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+accessToken},body:JSON.stringify(data)});
   const j=await r.json();if(!r.ok){if(j.code==='LIMITE_EVENTOS_SEM_LIBERACAO'){setStatus('status',AudescErros.mensagem(j),'error');document.getElementById('status').focus();return;}throw new Error(j.error||'Erro ao enviar solicitação.');}
-  if(imagemEventoArquivo&&j.evento?.id) await enviarImagemEventoCadastro(j.evento.id);
+  let equipeFalhou=false;
+if(AudescEquipe.usaTransmissao(data.servicos_solicitados)&&equipeCadastro.get().length){try{if(!j.evento?.id)throw Error();await AudescEquipe.request(sb,j.evento.id,'PUT',equipeCadastro.get());}catch{equipeFalhou=true;}}
+if(imagemEventoArquivo&&j.evento?.id) await enviarImagemEventoCadastro(j.evento.id);
   const status = document.getElementById('status');
   status.className = 'status success';
   status.innerHTML = mensagemConfirmacaoCadastro(j);
+if(equipeFalhou){status.className='status error';const aviso=document.createElement('p');aviso.textContent='O evento foi cadastrado, mas não foi possível salvar a equipe. Não cadastre o evento novamente. Abra o evento em Meus eventos para adicionar a equipe.';status.append(aviso);if(j.evento?.id){const link=document.createElement('a');link.href='meu-evento.html?id='+encodeURIComponent(j.evento.id)+'#equipeEvento';link.textContent='Abrir equipe do evento';status.append(link)}}
+equipeCadastro.clear();
   form.reset();imagemEventoArquivo=null;document.getElementById('imagemPreviewBox')?.classList.add('hidden');document.getElementById('removerImagemSelecionada')?.classList.add('hidden');atualizarOpcoesServico();atualizarLocalizacao();atualizarModalidade();aplicarLimitesTextoFormulario();
   status.focus();
  }catch(err){setStatus('status','Erro: '+(AudescErros.mensagem(err, 'não foi possível enviar.')),'error')}
@@ -1021,6 +1029,7 @@ function ajustarVisibilidade(){
  const ouvintes = document.getElementById('max_ouvintes');
  const selecionados=servicosSelecionadosFormulario();
  const temTransmissao=selecionados.includes('audesc_transmissao');
+document.getElementById('equipeCadastro').hidden=!temTransmissao;
  const temDivulgacao=selecionados.includes('divulgacao_gratuita');
  const temProfissional=selecionados.some(c=>window.AUDESC_CONFIG?.servicos.requerAgenda(c));
  const cfgData=camposConfigFormulario().data_evento||{visivel:true,obrigatorio:false};
